@@ -8,6 +8,9 @@ import type { Account, BudgetMonth } from '../lib/types'
 import MonthSwitcher from '../components/transactions/MonthSwitcher'
 import AccountsCard from '../components/overview/AccountsCard'
 import SpendingPlanCard from '../components/overview/SpendingPlanCard'
+import IncomeCard from '../components/overview/IncomeCard'
+import SpendingTrendCard from '../components/overview/SpendingTrendCard'
+import WhereItWentCard from '../components/overview/WhereItWentCard'
 import { FormError } from '../components/form'
 
 // The chart library only downloads when a chart is on screen
@@ -19,6 +22,8 @@ function greeting() {
   if (hour < 18) return 'Good afternoon'
   return 'Good evening'
 }
+
+type History = { months: { month: string; spent: string }[] }
 
 // A card-shaped space while a chart loads, so the page doesn't jump
 const chartPlaceholder = <div className="min-h-[300px] rounded-[26px] bg-card" />
@@ -45,6 +50,18 @@ function Dashboard() {
       .catch(() => setAccounts([]))
   }, [apiFetch])
 
+  // The last 6 months of spending, for the trend card
+  const [history, setHistory] = useState<{ month: string; data: History } | null>(null)
+  useEffect(() => {
+    let stale = false
+    apiFetch<History>(`/api/budgets/${month}/history`)
+      .then((data) => !stale && setHistory({ month, data }))
+      .catch(() => !stale && setHistory({ month, data: { months: [] } }))
+    return () => {
+      stale = true
+    }
+  }, [apiFetch, month])
+
   useEffect(() => {
     let stale = false
     apiFetch<BudgetMonth>(`/api/budgets/${month}`)
@@ -57,6 +74,7 @@ function Dashboard() {
 
   const current = result?.month === month ? result : null
   const data = current?.data
+  const months = history?.month === month ? history.data.months : null
 
   return (
     <div className="-m-8 min-h-[calc(100dvh)] bg-[#f4f3f8] p-9 max-[860px]:-mx-4 max-[860px]:-mt-6 max-[860px]:px-4 max-[860px]:pt-6">
@@ -83,13 +101,24 @@ function Dashboard() {
         ) : !data || !accounts ? (
           <p>Loading...</p>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-5">
-            <AccountsCard accounts={accounts} />
-            <SpendingPlanCard lines={data.categories} />
-            <Suspense fallback={chartPlaceholder}>
-              <LeftToSpendCard income={data.income} lines={data.categories} />
-            </Suspense>
-          </div>
+          <>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-5">
+              <AccountsCard accounts={accounts} />
+              <SpendingPlanCard lines={data.categories} />
+              <Suspense fallback={chartPlaceholder}>
+                <LeftToSpendCard income={data.income} lines={data.categories} />
+              </Suspense>
+            </div>
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-5">
+              <IncomeCard income={data.income} month={month} />
+              {months ? (
+                <SpendingTrendCard months={months} />
+              ) : (
+                <div className="min-h-[230px] rounded-[26px] bg-primary/80" />
+              )}
+              <WhereItWentCard lines={data.categories} />
+            </div>
+          </>
         )}
       </div>
     </div>

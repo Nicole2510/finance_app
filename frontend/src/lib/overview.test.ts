@@ -6,6 +6,8 @@ import {
   mainAccount,
   netWorth,
   spendingTrend,
+  spendShares,
+  incomeByDay,
 } from './overview'
 import type { Account, BudgetLine, MonthIncome } from './types'
 
@@ -132,5 +134,43 @@ describe('spendingTrend', () => {
       average: '25.00',
       change: null,
     })
+  })
+})
+
+describe('spendShares', () => {
+  it('gives whole percents that add up to 100', () => {
+    const shares = spendShares(
+      buckets([line('NEEDS', null, '1'), line('WANTS', null, '1'), line('SAVINGS', null, '1')]),
+    )
+    expect(shares.map((s) => s.percent)).toEqual([34, 33, 33])
+  })
+
+  it('gives the rounding to the biggest leftover', () => {
+    // 5, 3 and 1 of 9 are 55.6%, 33.3% and 11.1%
+    const shares = spendShares(
+      buckets([line('NEEDS', null, '5'), line('WANTS', null, '3'), line('SAVINGS', null, '1')]),
+    )
+    expect(shares.map((s) => s.percent)).toEqual([56, 33, 11])
+  })
+
+  it('is all zero when nothing is spent', () => {
+    expect(spendShares(buckets([])).map((s) => s.percent)).toEqual([0, 0, 0])
+  })
+})
+
+describe('incomeByDay', () => {
+  it('adds each payday on its day and carries it forward', () => {
+    const days = incomeByDay(
+      [
+        { date: '2026-11-02', amount: '1200.00' },
+        { date: '2026-11-16', amount: '1200.50' },
+      ],
+      '2026-11',
+    )
+    expect(days).toHaveLength(30)
+    expect(days[0]).toBe(0)
+    expect(days[1]).toBe(1200)
+    expect(days[15]).toBe(2400.5)
+    expect(days[29]).toBe(2400.5)
   })
 })

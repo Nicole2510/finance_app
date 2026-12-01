@@ -96,3 +96,31 @@ export function spendingTrend(months: { spent: string }[]) {
       earlierAverage > 0 ? Math.round(((latest - earlierAverage) / earlierAverage) * 100) : null,
   }
 }
+
+// Each share's slice of this month's spending, in whole percents that add up
+// to 100 (the biggest leftovers get the rounding)
+export function spendShares(shares: BucketSpend[]) {
+  const all = shares.map((s) => Math.max(0, cents(s.spent)))
+  const total = all.reduce((a, b) => a + b, 0)
+  if (total === 0) return shares.map((s) => ({ id: s.id, label: s.label, percent: 0 }))
+  const exact = all.map((c) => (c / total) * 100)
+  const percents = exact.map(Math.floor)
+  const order = exact.map((_, i) => i).sort((a, b) => (exact[b] % 1) - (exact[a] % 1))
+  const missing = 100 - percents.reduce((a, b) => a + b, 0)
+  for (let k = 0; k < missing; k++) percents[order[k]]++
+  return shares.map((s, i) => ({ id: s.id, label: s.label, percent: percents[i] }))
+}
+
+// Expected pay adding up through the month: one total per day (day 1 first)
+export function incomeByDay(paydays: { date: string; amount: string }[], month: string) {
+  const [year, mon] = month.split('-').map(Number)
+  const days = new Date(year, mon, 0).getDate()
+  const totals: number[] = []
+  let running = 0
+  for (let day = 1; day <= days; day++) {
+    const date = `${month}-${String(day).padStart(2, '0')}`
+    running += paydays.filter((p) => p.date === date).reduce((a, p) => a + cents(p.amount), 0)
+    totals.push(running / 100)
+  }
+  return totals
+}
