@@ -1,0 +1,136 @@
+import { describe, it, expect } from 'vitest'
+import {
+  accountGroups,
+  buckets,
+  leftToSpend,
+  mainAccount,
+  netWorth,
+  spendingTrend,
+} from './overview'
+import type { Account, BudgetLine, MonthIncome } from './types'
+
+const account = (
+  name: string,
+  type: Account['type'],
+  currentBalance: string,
+  archived = false,
+): Account => ({
+  id: name,
+  name,
+  type,
+  openingBalance: '0.00',
+  openingDate: '2026-10-01',
+  currentBalance,
+  archivedAt: archived ? '2026-11-01T00:00:00Z' : null,
+  updatedAt: '2026-11-01T00:00:00Z',
+})
+
+const accounts = [
+  account('Chequing', 'CHEQUING', '5299.52'),
+  account('Savings', 'SAVINGS', '4183.00'),
+  account('Visa', 'CREDIT_CARD', '-628.27'),
+  account('Wallet', 'CASH', '60.00'),
+  account('Old', 'SAVINGS', '9999.00', true),
+]
+
+const line = (group: BudgetLine['group'], budget: string | null, spent: string): BudgetLine => ({
+  id: `${group}-${budget}-${spent}`,
+  name: group,
+  emoji: null,
+  group,
+  archived: false,
+  budget,
+  spent,
+})
+
+describe('accounts', () => {
+  it('works out net worth from active accounts, with cards owed taken off', () => {
+    expect(netWorth(accounts)).toBe('8914.25')
+  })
+
+  it('subtotals each account type in order, skipping empty and archived ones', () => {
+    expect(accountGroups(accounts)).toEqual([
+      { type: 'CHEQUING', label: 'Chequing', total: '5299.52' },
+      { type: 'SAVINGS', label: 'Savings', total: '4183.00' },
+      { type: 'CREDIT_CARD', label: 'Credit cards', total: '-628.27' },
+      { type: 'CASH', label: 'Cash', total: '60.00' },
+    ])
+  })
+
+  it('shows the non-card account holding the most money on the card', () => {
+    expect(mainAccount(accounts)?.name).toBe('Chequing')
+  })
+
+  it('falls back to a card when that is all there is, and to nothing with no accounts', () => {
+    expect(mainAccount([account('Visa', 'CREDIT_CARD', '-50.00')])?.name).toBe('Visa')
+    expect(mainAccount([])).toBeUndefined()
+  })
+})
+
+describe('buckets', () => {
+  it('compares spending with budgets for each share, exactly', () => {
+    const lines = [
+      line('NEEDS', '1500.00', '1412.30'),
+      line('WANTS', '400.00', '465.30'),
+      line('SAVINGS', '200.00', '100.00'),
+      line('DEBT', '100.00', '60.00'),
+      line('INVESTMENTS', null, '0.10'),
+    ]
+    expect(buckets(lines)).toEqual([
+      { id: 'needs', label: 'Needs', spent: '1412.30', budgeted: '1500.00', used: 94, over: false },
+      { id: 'wants', label: 'Wants', spent: '465.30', budgeted: '400.00', used: 116, over: true },
+      {
+        id: 'savings',
+        label: 'Savings & debt',
+        spent: '160.10',
+        budgeted: '300.00',
+        used: 53,
+        over: false,
+      },
+    ])
+  })
+
+  it('has no percentage without a budget', () => {
+    expect(buckets([line('WANTS', null, '20.00')])[1]).toMatchObject({ used: null, over: false })
+  })
+})
+
+describe('leftToSpend', () => {
+  const income = (received: string): MonthIncome => ({ expected: '2400.00', received, paydays: [] })
+
+  it('splits what is left into money still in budgets and money not yet budgeted', () => {
+    const lines = [line('NEEDS', '1500.00', '1412.30'), line('WANTS', '400.00', '465.30')]
+    // received 2650 − spent 1877.60 = 772.40 left; budgets have 22.40 left (1900 − 1877.60)
+    expect(leftToSpend(income('2650.00'), lines)).toEqual({
+      spent: '1877.60',
+      left: '772.40',
+      inBudgets: '22.40',
+      unallocated: '750.00',
+    })
+  })
+
+  it('goes negative when more was spent than received, with nothing left to split', () => {
+    expect(leftToSpend(income('100.00'), [line('NEEDS', '500.00', '300.00')])).toEqual({
+      spent: '300.00',
+      left: '-200.00',
+      inBudgets: '0.00',
+      unallocated: '0.00',
+    })
+  })
+})
+
+describe('spendingTrend', () => {
+  it('averages the months and compares the latest with the months before', () => {
+    const months = ['2000.00', '2000.00', '2000.00', '2000.00', '2000.00', '1840.00'].map(
+      (spent) => ({ spent }),
+    )
+    expect(spendingTrend(months)).toEqual({ average: '1973.33', change: -8 })
+  })
+
+  it('has no change to report without earlier spending', () => {
+    expect(spendingTrend([{ spent: '0.00' }, { spent: '50.00' }])).toEqual({
+      average: '25.00',
+      change: null,
+    })
+  })
+})
