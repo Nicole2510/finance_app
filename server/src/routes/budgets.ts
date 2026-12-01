@@ -112,21 +112,51 @@ budgetsRouter.get("/:month", async (req, res) => {
   });
 });
 
-// Total spending for each of the 6 months up to and including this one, for
-// the spending chart. Only expenses count (not income or adjustments).
+// Which share of 50/30/20 a category's spending counts towards
+const BUCKET: Record<string, "needs" | "wants" | "savings"> = {
+  NEEDS: "needs",
+  WANTS: "wants",
+  SAVINGS: "savings",
+  DEBT: "savings",
+  INVESTMENTS: "savings",
+};
+
+// Spending for each of the 6 months up to and including this one, for the
+// charts: the total, and split into needs, wants and savings & debt.
+// Only expenses count (not income or adjustments).
 budgetsRouter.get("/:month/history", async (req, res) => {
   const month = monthParam(req.params.month);
   const userId = req.user!.id;
 
-  const months = await Promise.all(
-    lastMonths(month, 6).map(async (m) => {
-      const { _sum } = await prisma.transaction.aggregate({
-        where: { userId, type: "EXPENSE", date: monthRange(m) },
-        _sum: { amount: true },
-      });
-      return { month: m, spent: _sum.amount?.toFixed(2) ?? "0.00" };
-    }),
-  );
+  const [categories, perMonth] = await Promise.all([
+    prisma.category.findMany({ where: { userId }, select: { id: true, group: true } }),
+    Promise.all(
+      lastMonths(month, 6).map(async (m) => ({
+        month: m,
+        rows: await prisma.transaction.groupBy({
+          by: ["categoryId"],
+          where: { userId, type: "EXPENSE", date: monthRange(m) },
+          _sum: { amount: true },
+        }),
+      })),
+    ),
+  ]);
+  const groupOf = new Map(categories.map((c) => [c.id, c.group]));
+
+  const months = perMonth.map(({ month: m, rows }) => {
+    const amounts = { needs: [] as string[], wants: [] as string[], savings: [] as string[] };
+    for (const row of rows) {
+      const bucket = BUCKET[groupOf.get(row.categoryId!) ?? ""];
+      if (bucket) amounts[bucket].push(row._sum.amount!.toFixed(2));
+    }
+    return {
+      month: m,
+      spent: sumMoney(rows.map((r) => r._sum.amount!.toFixed(2))),
+      needs: sumMoney(amounts.needs),
+      wants: sumMoney(amounts.wants),
+      savings: sumMoney(amounts.savings),
+    };
+  });
 
   res.json({ months });
 });
