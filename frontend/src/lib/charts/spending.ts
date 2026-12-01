@@ -2,7 +2,7 @@ import type { ChartOption } from './echarts'
 import { axisLabel, chartColors, shortMoney, tooltip } from './theme'
 import { formatMoney } from '../money'
 
-const shortMonth = (month: string) =>
+export const shortMonth = (month: string) =>
   new Date(`${month}-01T00:00:00`).toLocaleDateString('en-CA', { month: 'short' })
 
 // The Budgets spending chart: a violet bar per month, plus a grey bar for

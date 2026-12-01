@@ -25,14 +25,14 @@ function SpendingTrendCard({ months }: { months: { month: string; spent: string 
   const change = changeText(trend.change)
 
   return (
-    <section className="flex min-h-[230px] flex-col gap-2.5 overflow-hidden rounded-[26px] bg-primary p-6 text-white">
+    <section className="flex min-h-[190px] flex-col gap-2.5 overflow-hidden rounded-[22px] bg-primary p-5 text-white">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-xl font-medium">Spending trend</h2>
+        <h2 className="text-lg font-medium">Spending trend</h2>
         <span className="text-sm opacity-85">Last 6 months</span>
       </div>
       <div className="flex flex-1 items-end justify-between gap-3">
         <div>
-          <p className="text-[44px] font-semibold tracking-[-0.02em] tabular-nums">
+          <p className="text-[34px] font-semibold tracking-[-0.02em] tabular-nums">
             ${Math.round(Number(trend.average)).toLocaleString('en-CA')}
           </p>
           <p className="mt-1.5 text-sm opacity-90">
@@ -40,7 +40,11 @@ function SpendingTrendCard({ months }: { months: { month: string; spent: string 
           </p>
         </div>
         {hasSpending && last && (
-          <svg viewBox={`0 0 ${W} ${H}`} aria-hidden className="h-auto w-[52%] overflow-visible">
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            aria-hidden
+            className="h-auto w-[52%] max-w-[220px] overflow-visible"
+          >
             <path
               d={sparkPath(points)}
               fill="none"

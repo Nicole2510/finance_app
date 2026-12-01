@@ -35,14 +35,14 @@ function IncomeCard({ income, month }: { income: MonthIncome; month: string }) {
   const status = compared(income)
 
   return (
-    <section className="flex min-h-[230px] flex-col gap-2.5 overflow-hidden rounded-[26px] bg-card p-6">
+    <section className="flex min-h-[190px] flex-col gap-2.5 overflow-hidden rounded-[22px] bg-card p-5">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-xl font-medium">Income</h2>
+        <h2 className="text-lg font-medium">Income</h2>
         <span className="text-sm text-muted-foreground">This month</span>
       </div>
       <div className="flex flex-1 items-end justify-between gap-3">
         <div>
-          <p className="text-[44px] font-semibold tracking-[-0.02em] tabular-nums">
+          <p className="text-[34px] font-semibold tracking-[-0.02em] tabular-nums">
             {whole(Number(income.received))}
           </p>
           {noPay ? (
@@ -62,7 +62,11 @@ function IncomeCard({ income, month }: { income: MonthIncome; month: string }) {
           )}
         </div>
         {!noPay && (
-          <svg viewBox={`0 0 ${W} ${H}`} aria-hidden className="h-auto w-[52%] overflow-visible">
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            aria-hidden
+            className="h-auto w-[52%] max-w-[220px] overflow-visible"
+          >
             <line x1={dot.x} x2={dot.x} y1="4" y2={H} stroke="#d9d4e6" strokeDasharray="3 4" />
             <path d={sparkPath(points)} fill="none" stroke="#6d3fd0" strokeWidth="2.5" />
             <circle cx={dot.x} cy={dot.y} r="4.5" fill="#fff" stroke="#6d3fd0" strokeWidth="2.5" />

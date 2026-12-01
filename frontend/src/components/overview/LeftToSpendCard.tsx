@@ -63,8 +63,8 @@ function LeftToSpendCard({ income, lines }: { income: MonthIncome; lines: Budget
   )
 
   return (
-    <section className="flex flex-col items-center justify-center gap-[18px] rounded-[26px] bg-card p-6">
-      <div className="relative w-full max-w-[320px]">
+    <section className="flex flex-col items-center justify-center gap-3.5 rounded-[22px] bg-card p-5">
+      <div className="relative w-full max-w-[270px]">
         <EChart
           option={option}
           label={`This month's income: ${formatMoney(split.spent)} spent, ${formatMoney(split.inBudgets)} still budgeted, ${formatMoney(split.unallocated)} unallocated`}
@@ -73,7 +73,7 @@ function LeftToSpendCard({ income, lines }: { income: MonthIncome; lines: Budget
         <div className="pointer-events-none absolute inset-x-0 bottom-1 text-center">
           <p
             className={cn(
-              'text-[38px] font-semibold tracking-tight tabular-nums',
+              'text-[30px] font-semibold tracking-tight tabular-nums',
               over && 'text-destructive',
             )}
           >

@@ -32,9 +32,9 @@ function AccountsCard({ accounts }: { accounts: Account[] }) {
   const groups = accountGroups(accounts)
 
   return (
-    <section className="flex flex-col gap-[18px] rounded-[26px] bg-card p-6">
+    <section className="flex flex-col gap-3.5 rounded-[22px] bg-card p-5">
       <div className="flex items-center justify-between">
-        <h2 className="text-[22px] font-medium">My accounts</h2>
+        <h2 className="text-lg font-medium">My accounts</h2>
         <Link
           to="/accounts"
           className="inline-flex items-center gap-1.5 rounded-full bg-muted px-4 py-2 text-sm font-medium text-foreground no-underline hover:bg-accent"
@@ -44,9 +44,9 @@ function AccountsCard({ accounts }: { accounts: Account[] }) {
       </div>
 
       {main ? (
-        <div className="relative pb-[18px] pl-[18px]">
+        <div className="relative w-full max-w-[360px] pb-[14px] pl-[14px]">
           {/* A second card peeking out behind */}
-          <div className="absolute top-[18px] right-[18px] left-0 aspect-[1.586] rounded-[18px] bg-gradient-to-br from-[#d9cff7] to-[#b8a6ee]" />
+          <div className="absolute top-[14px] right-[14px] left-0 aspect-[1.586] rounded-[18px] bg-gradient-to-br from-[#d9cff7] to-[#b8a6ee]" />
           <div className="relative flex aspect-[1.586] flex-col justify-between overflow-hidden rounded-[18px] bg-gradient-to-br from-[#8a5be8] via-[#6d3fd0] to-[#3f1f96] px-[22px] py-5 text-white shadow-[0_18px_32px_-18px_rgba(63,31,150,0.7)]">
             <div className="absolute -top-[120px] -right-[90px] size-[260px] rounded-full bg-white/[0.09]" />
             <div className="absolute -right-10 -bottom-[130px] size-[200px] rounded-full bg-white/[0.07]" />
@@ -58,9 +58,6 @@ function AccountsCard({ accounts }: { accounts: Account[] }) {
             <div className="relative h-[33px] w-11 rounded-[7px] bg-gradient-to-br from-[#f2d98a] via-[#d4ad4f] to-[#f0d48a] shadow-[inset_0_0_0_1px_rgba(120,84,20,0.35)]">
               <div className="absolute inset-x-0 inset-y-[9px] border-y border-[rgba(120,84,20,0.4)]" />
               <div className="absolute inset-x-[14px] inset-y-0 border-x border-[rgba(120,84,20,0.4)]" />
-            </div>
-            <div className="relative text-[17px] tracking-[0.18em] opacity-90" aria-hidden>
-              •••• •••• •••• ••••
             </div>
             <div className="relative flex items-end justify-between">
               <div>
@@ -78,7 +75,7 @@ function AccountsCard({ accounts }: { accounts: Account[] }) {
       ) : (
         <Link
           to="/accounts"
-          className="grid aspect-[1.586] place-items-center rounded-[18px] border-2 border-dashed border-border text-muted-foreground no-underline hover:border-primary/40"
+          className="grid aspect-[1.586] w-full max-w-[360px] place-items-center rounded-[18px] border-2 border-dashed border-border text-muted-foreground no-underline hover:border-primary/40"
         >
           <span className="flex flex-col items-center gap-2">
             <CreditCard size={28} aria-hidden />

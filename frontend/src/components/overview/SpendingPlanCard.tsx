@@ -5,7 +5,7 @@ import { sumAmounts } from '../../lib/money'
 import { buckets } from '../../lib/overview'
 import type { BudgetLine } from '../../lib/types'
 
-const BAR_HEIGHT = 130 // px for the tallest column
+const BAR_HEIGHT = 100 // px for the tallest column
 const FILL = { needs: 'bg-primary', wants: 'bg-foreground', savings: 'bg-[#9b7be3]' }
 
 // Whole dollars for the big headline number: "$2,038"
@@ -21,9 +21,9 @@ function SpendingPlanCard({ lines }: { lines: BudgetLine[] }) {
   const px = (amount: string) => Math.round((Number(amount) / tallest) * BAR_HEIGHT)
 
   return (
-    <section className="flex flex-col gap-[18px] rounded-[26px] bg-card p-6">
+    <section className="flex flex-col gap-3.5 rounded-[22px] bg-card p-5">
       <div className="flex items-center justify-between">
-        <h2 className="text-[22px] font-medium">Spending plan</h2>
+        <h2 className="text-lg font-medium">Spending plan</h2>
         <Link
           to="/budgets"
           className="inline-flex items-center gap-1 rounded-full border border-border px-3.5 py-2 text-sm text-foreground no-underline hover:bg-muted"
@@ -32,9 +32,9 @@ function SpendingPlanCard({ lines }: { lines: BudgetLine[] }) {
         </Link>
       </div>
 
-      <div className="flex flex-1 flex-col rounded-[20px] bg-sidebar px-[22px] pt-[22px]">
+      <div className="flex flex-1 flex-col rounded-[18px] bg-sidebar px-[18px] pt-[18px]">
         <div className="flex items-center gap-3.5">
-          <span className="text-[52px] font-semibold tracking-[-0.03em] tabular-nums">
+          <span className="text-[40px] font-semibold tracking-[-0.03em] tabular-nums">
             <span className="text-[#b9b4c9]">$</span>
             {wholeDollars(spent)}
           </span>
@@ -45,7 +45,7 @@ function SpendingPlanCard({ lines }: { lines: BudgetLine[] }) {
           </span>
         </div>
 
-        <div className="mt-[18px] grid min-h-[190px] flex-1 grid-cols-3">
+        <div className="mt-[18px] grid min-h-[150px] flex-1 grid-cols-3">
           {shares.map((s) => {
             const fill = px(s.spent)
             const budget = px(s.budgeted)

@@ -11,10 +11,13 @@ import SpendingPlanCard from '../components/overview/SpendingPlanCard'
 import IncomeCard from '../components/overview/IncomeCard'
 import SpendingTrendCard from '../components/overview/SpendingTrendCard'
 import WhereItWentCard from '../components/overview/WhereItWentCard'
+import BudgetVsActualCard from '../components/overview/BudgetVsActualCard'
+import type { MonthSplit } from '../lib/charts/monthly'
 import { FormError } from '../components/form'
 
 // The chart library only downloads when a chart is on screen
 const LeftToSpendCard = lazy(() => import('../components/overview/LeftToSpendCard'))
+const MonthlySpendingCard = lazy(() => import('../components/overview/MonthlySpendingCard'))
 
 function greeting() {
   const hour = new Date().getHours()
@@ -23,10 +26,10 @@ function greeting() {
   return 'Good evening'
 }
 
-type History = { months: { month: string; spent: string }[] }
+type History = { months: (MonthSplit & { spent: string })[] }
 
 // A card-shaped space while a chart loads, so the page doesn't jump
-const chartPlaceholder = <div className="min-h-[300px] rounded-[26px] bg-card" />
+const chartPlaceholder = <div className="min-h-[260px] rounded-[22px] bg-card" />
 
 // The Overview: your money at a glance for one month
 function Dashboard() {
@@ -77,18 +80,19 @@ function Dashboard() {
   const months = history?.month === month ? history.data.months : null
 
   return (
-    <div className="-m-8 min-h-[calc(100dvh)] bg-[#f4f3f8] p-9 max-[860px]:-mx-4 max-[860px]:-mt-6 max-[860px]:px-4 max-[860px]:pt-6">
-      <div className="flex max-w-[1200px] flex-col gap-[22px]">
+    <div className="-m-8 min-h-[calc(100dvh)] bg-[#f4f3f8] p-8 max-[860px]:-mx-4 max-[860px]:-mt-6 max-[860px]:px-4 max-[860px]:pt-6">
+      {/* Columns follow the space beside the sidebar, not the whole screen */}
+      <div className="@container flex flex-col gap-[18px]">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-[clamp(32px,4vw,44px)] font-semibold tracking-[-0.02em]">
+          <h1 className="text-[clamp(26px,2.6vw,34px)] font-semibold tracking-[-0.02em]">
             {greeting()}
             {user?.firstName ? `, ${user.firstName}` : ''}!
           </h1>
           <Link
             to="/transactions"
-            className="inline-flex items-center gap-2.5 rounded-full bg-primary px-[26px] py-3.5 font-medium text-primary-foreground no-underline hover:bg-primary/90"
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-[15px] font-medium text-primary-foreground no-underline hover:bg-primary/90"
           >
-            <Plus size={18} aria-hidden /> Add transaction
+            <Plus size={16} aria-hidden /> Add transaction
           </Link>
         </div>
 
@@ -102,21 +106,31 @@ function Dashboard() {
           <p>Loading...</p>
         ) : (
           <>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-5">
+            <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3 @3xl:@max-5xl:[&>*:last-child]:col-span-2">
               <AccountsCard accounts={accounts} />
               <SpendingPlanCard lines={data.categories} />
               <Suspense fallback={chartPlaceholder}>
                 <LeftToSpendCard income={data.income} lines={data.categories} />
               </Suspense>
             </div>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))] gap-5">
+            <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3 @3xl:@max-5xl:[&>*:last-child]:col-span-2">
               <IncomeCard income={data.income} month={month} />
               {months ? (
                 <SpendingTrendCard months={months} />
               ) : (
-                <div className="min-h-[230px] rounded-[26px] bg-primary/80" />
+                <div className="min-h-[190px] rounded-[22px] bg-primary/80" />
               )}
               <WhereItWentCard lines={data.categories} />
+            </div>
+            <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
+              <BudgetVsActualCard income={data.income} lines={data.categories} />
+              {months ? (
+                <Suspense fallback={chartPlaceholder}>
+                  <MonthlySpendingCard months={months} />
+                </Suspense>
+              ) : (
+                chartPlaceholder
+              )}
             </div>
           </>
         )}
