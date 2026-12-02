@@ -3,13 +3,13 @@ import { Link, useSearchParams } from 'react-router'
 import { useUser } from '@clerk/react'
 import { Plus } from 'lucide-react'
 import { useApiFetch } from '../lib/api'
-import { currentMonth } from '../lib/dates'
+import { currentMonth, shiftMonth } from '../lib/dates'
 import type { Account, BudgetMonth } from '../lib/types'
 import MonthSwitcher from '../components/transactions/MonthSwitcher'
 import AccountsCard from '../components/overview/AccountsCard'
 import SpendingPlanCard from '../components/overview/SpendingPlanCard'
 import IncomeCard from '../components/overview/IncomeCard'
-import SpendingTrendCard from '../components/overview/SpendingTrendCard'
+import CategoryCompareCard from '../components/overview/CategoryCompareCard'
 import WhereItWentCard from '../components/overview/WhereItWentCard'
 import BudgetVsActualCard from '../components/overview/BudgetVsActualCard'
 import type { MonthSplit } from '../lib/charts/monthly'
@@ -53,7 +53,22 @@ function Dashboard() {
       .catch(() => setAccounts([]))
   }, [apiFetch])
 
-  // The last 6 months of spending, for the trend card
+  // Last month's categories, for the comparison card
+  const [previous, setPrevious] = useState<{
+    month: string
+    lines: BudgetMonth['categories']
+  } | null>(null)
+  useEffect(() => {
+    let stale = false
+    apiFetch<BudgetMonth>(`/api/budgets/${shiftMonth(month, -1)}`)
+      .then((data) => !stale && setPrevious({ month, lines: data.categories }))
+      .catch(() => !stale && setPrevious({ month, lines: [] }))
+    return () => {
+      stale = true
+    }
+  }, [apiFetch, month])
+
+  // The last 6 months of spending, for the monthly chart
   const [history, setHistory] = useState<{ month: string; data: History } | null>(null)
   useEffect(() => {
     let stale = false
@@ -78,6 +93,7 @@ function Dashboard() {
   const current = result?.month === month ? result : null
   const data = current?.data
   const months = history?.month === month ? history.data.months : null
+  const lastMonth = previous?.month === month ? previous.lines : null
 
   return (
     <div className="-m-8 min-h-[calc(100dvh)] bg-[#f4f3f8] p-8 max-[860px]:-mx-4 max-[860px]:-mt-6 max-[860px]:px-4 max-[860px]:pt-6">
@@ -115,8 +131,8 @@ function Dashboard() {
             </div>
             <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3 @3xl:@max-5xl:[&>*:last-child]:col-span-2">
               <IncomeCard income={data.income} month={month} />
-              {months ? (
-                <SpendingTrendCard months={months} />
+              {lastMonth ? (
+                <CategoryCompareCard month={month} now={data.categories} last={lastMonth} />
               ) : (
                 <div className="min-h-[190px] rounded-[22px] bg-primary/80" />
               )}

@@ -7,8 +7,9 @@ import {
   netWorth,
   spendingTrend,
   spendShares,
-  incomeByDay,
+  payTimeline,
   budgetVsActual,
+  compareCategories,
 } from './overview'
 import type { Account, BudgetLine, MonthIncome } from './types'
 
@@ -166,20 +167,55 @@ describe('spendShares', () => {
   })
 })
 
-describe('incomeByDay', () => {
-  it('adds each payday on its day and carries it forward', () => {
-    const days = incomeByDay(
-      [
-        { date: '2026-11-02', amount: '1200.00' },
-        { date: '2026-11-16', amount: '1200.50' },
-      ],
-      '2026-11',
+describe('payTimeline', () => {
+  const income = (received: string, expected = '4000.00') => ({
+    expected,
+    received,
+    paydays: [
+      { date: '2026-12-05', amount: '2000.00', source: 'Job' },
+      { date: '2026-12-19', amount: '1500.00', source: 'Job' },
+      { date: '2026-12-19', amount: '500.00', source: 'Side gig' },
+    ],
+  })
+
+  it('marks paydays passed up to today and finds the next one', () => {
+    const t = payTimeline(income('2300.00'), '2026-12', '2026-12-12')
+    expect(t.days).toBe(31)
+    expect(t.upTo).toBe(12)
+    expect(t.paydays).toEqual([
+      { day: 5, amount: '2000.00', passed: true },
+      // Two sources on the same day share one dot
+      { day: 19, amount: '2000.00', passed: false },
+    ])
+    expect(t.next).toEqual({ day: 19, amount: '2000.00' })
+    expect(t.status).toEqual({ text: '$1,700 still expected', tone: 'neutral' })
+  })
+
+  it('calls a finished month short, or good when it reached what was expected', () => {
+    expect(payTimeline(income('2300.00'), '2026-12', '2027-01-03').status).toEqual({
+      text: '$1,700 short',
+      tone: 'short',
+    })
+    expect(payTimeline(income('4250.00'), '2026-12', '2027-01-03').status).toEqual({
+      text: '+$250 more than expected',
+      tone: 'good',
+    })
+    expect(payTimeline(income('4000.00'), '2026-12', '2026-12-20').status?.text).toBe(
+      'All expected pay received',
     )
-    expect(days).toHaveLength(30)
-    expect(days[0]).toBe(0)
-    expect(days[1]).toBe(1200)
-    expect(days[15]).toBe(2400.5)
-    expect(days[29]).toBe(2400.5)
+  })
+
+  it('treats a future month as nothing passed yet, and has no status without pay set up', () => {
+    const future = payTimeline(income('0.00'), '2026-12', '2026-11-20')
+    expect(future.upTo).toBe(0)
+    expect(future.next?.day).toBe(5)
+    const none = payTimeline(
+      { expected: '0.00', received: '0.00', paydays: [] },
+      '2026-12',
+      '2026-12-12',
+    )
+    expect(none.status).toBeNull()
+    expect(none.paydays).toEqual([])
   })
 })
 
@@ -195,5 +231,54 @@ describe('budgetVsActual', () => {
       ['Wants', '300.00', '450.00', true],
       ['Savings & debt', '0.00', '0.00', false],
     ])
+  })
+})
+
+describe('compareCategories', () => {
+  const cat = (id: string, group: BudgetLine['group'], spent: string): BudgetLine => ({
+    id,
+    name: id,
+    emoji: null,
+    group,
+    archived: false,
+    budget: null,
+    spent,
+  })
+  const now = [
+    cat('Rent', 'NEEDS', '1100.00'),
+    cat('Groceries', 'NEEDS', '412.00'),
+    cat('Eating out', 'WANTS', '186.00'),
+    cat('Savings', 'SAVINGS', '150.00'),
+    cat('Unused', 'WANTS', '0.00'),
+  ]
+  const last = [
+    cat('Rent', 'NEEDS', '1100.00'),
+    cat('Groceries', 'NEEDS', '356.00'),
+    cat('Eating out', 'WANTS', '240.00'),
+    cat('Gifts', 'WANTS', '60.00'),
+    cat('Unused', 'WANTS', '0.00'),
+  ]
+
+  it('lists the biggest categories this month with last month beside them', () => {
+    expect(compareCategories(now, last).map((r) => [r.name, r.now, r.last, r.change])).toEqual([
+      ['Rent', '1100.00', '1100.00', '0.00'],
+      ['Groceries', '412.00', '356.00', '56.00'],
+      ['Eating out', '186.00', '240.00', '-54.00'],
+      ['Savings', '150.00', '0.00', '150.00'],
+      // Spent on last month only, so it still shows (at $0 this month)
+      ['Gifts', '0.00', '60.00', '-60.00'],
+    ])
+  })
+
+  it('keeps to one share and to the limit', () => {
+    expect(compareCategories(now, last, 'wants').map((r) => r.name)).toEqual([
+      'Eating out',
+      'Gifts',
+    ])
+    expect(compareCategories(now, last, 'all', 2).map((r) => r.name)).toEqual(['Rent', 'Groceries'])
+  })
+
+  it('is empty when nothing was spent in either month', () => {
+    expect(compareCategories([cat('Unused', 'WANTS', '0.00')], [])).toEqual([])
   })
 })

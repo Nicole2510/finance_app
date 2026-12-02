@@ -113,18 +113,56 @@ export function spendShares(shares: BucketSpend[]) {
   return shares.map((s, i) => ({ id: s.id, label: s.label, percent: percents[i] }))
 }
 
-// Expected pay adding up through the month: one total per day (day 1 first)
-export function incomeByDay(paydays: { date: string; amount: string }[], month: string) {
+export type PayTimeline = {
+  days: number // days in the month
+  upTo: number // the last day that has passed: today, the month's end, or 0 for a future month
+  paydays: { day: number; amount: string; passed: boolean }[] // one per date, amounts combined
+  status: { text: string; tone: 'neutral' | 'short' | 'good' } | null // null with no pay set up
+  next: { day: number; amount: string } | null // the next payday still to come
+}
+
+// The Income card's timeline: each expected payday on the month's line, and
+// how what's arrived compares with what was expected. `todayKey` is
+// "YYYY-MM-DD", passed in so the result doesn't depend on the clock.
+export function payTimeline(income: MonthIncome, month: string, todayKey: string): PayTimeline {
   const [year, mon] = month.split('-').map(Number)
   const days = new Date(year, mon, 0).getDate()
-  const totals: number[] = []
-  let running = 0
-  for (let day = 1; day <= days; day++) {
-    const date = `${month}-${String(day).padStart(2, '0')}`
-    running += paydays.filter((p) => p.date === date).reduce((a, p) => a + cents(p.amount), 0)
-    totals.push(running / 100)
+  const thisMonth = todayKey.slice(0, 7)
+  const upTo = month < thisMonth ? days : month > thisMonth ? 0 : Number(todayKey.slice(8))
+
+  // Two sources paying on the same day share one dot
+  const byDay = new Map<number, number>()
+  for (const p of income.paydays) {
+    const day = Number(p.date.slice(8))
+    byDay.set(day, (byDay.get(day) ?? 0) + cents(p.amount))
   }
-  return totals
+  const paydays = [...byDay.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([day, c]) => ({ day, amount: money(c), passed: day <= upTo }))
+
+  const expected = cents(income.expected)
+  const gap = cents(income.received) - expected
+  const ended = upTo === days
+  const whole = (c: number) => '$' + Math.round(Math.abs(c) / 100).toLocaleString('en-CA')
+  const status: PayTimeline['status'] =
+    expected === 0
+      ? null
+      : gap > 0
+        ? { text: '+' + whole(gap) + ' more than expected', tone: 'good' }
+        : gap === 0
+          ? { text: 'All expected pay received', tone: 'good' }
+          : ended
+            ? { text: whole(gap) + ' short', tone: 'short' }
+            : { text: whole(gap) + ' still expected', tone: 'neutral' }
+
+  const coming = paydays.find((p) => !p.passed)
+  return {
+    days,
+    upTo,
+    paydays,
+    status,
+    next: coming ? { day: coming.day, amount: coming.amount } : null,
+  }
 }
 
 export type BudgetRow = {
@@ -153,4 +191,46 @@ export function budgetVsActual(income: MonthIncome, lines: BudgetLine[]): Budget
       over: b.over,
     })),
   ]
+}
+
+export type CompareGroup = 'all' | 'needs' | 'wants' | 'savings'
+
+export type CategoryChange = {
+  id: string
+  name: string
+  emoji: string | null
+  now: string // spent this month
+  last: string // spent last month
+  change: string // now − last: positive means more than last month
+}
+
+// The biggest categories this month (in one share, or all of them) against
+// what each cost last month. Categories with no spending in either month are
+// left out; ties go to the bigger spend last month.
+export function compareCategories(
+  now: BudgetLine[],
+  last: BudgetLine[],
+  group: CompareGroup = 'all',
+  limit = 5,
+): CategoryChange[] {
+  const groups = PLAN_TABS.find((t) => t.id === group)?.groups ?? null
+  const lastById = new Map(last.map((l) => [l.id, cents(l.spent)]))
+  // A category spent on last month but not yet this month still counts
+  const ids = new Map(now.map((l) => [l.id, l]))
+  for (const l of last) if (!ids.has(l.id)) ids.set(l.id, { ...l, spent: '0.00' })
+
+  return [...ids.values()]
+    .filter((l) => groups === null || groups.includes(l.group))
+    .map((l) => ({ line: l, now: cents(l.spent), last: lastById.get(l.id) ?? 0 }))
+    .filter((r) => r.now > 0 || r.last > 0)
+    .sort((a, b) => b.now - a.now || b.last - a.last)
+    .slice(0, limit)
+    .map(({ line, now: n, last: l }) => ({
+      id: line.id,
+      name: line.name,
+      emoji: line.emoji,
+      now: money(n),
+      last: money(l),
+      change: money(n - l),
+    }))
 }

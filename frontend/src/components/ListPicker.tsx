@@ -21,6 +21,7 @@ type Props<T extends string> = {
   size?: 'field' | 'small' // form-sized box, or a smaller one for tables
   className?: string // extra classes for the box
   trigger?: ReactElement // replaces the box entirely (e.g. an icon button)
+  compact?: boolean // a smaller list card, for short menus inside cards
 }
 
 // A box that opens a floating card with a list of choices (✓ on the current one).
@@ -36,6 +37,7 @@ function ListPicker<T extends string>({
   size = 'field',
   className,
   trigger,
+  compact = false,
 }: Props<T>) {
   const [open, setOpen] = useState(false)
   const chosen = options.find((o) => o.value === value)
@@ -75,7 +77,7 @@ function ListPicker<T extends string>({
       </PopoverTrigger>
 
       <PickerCard
-        className="min-w-64"
+        className={compact ? 'min-w-44' : 'min-w-64'}
         // Start on the current choice, not the ✕
         onOpenAutoFocus={(e) => {
           e.preventDefault()
@@ -107,10 +109,19 @@ function ListPicker<T extends string>({
                     onChange(o.value)
                     setOpen(false)
                   }}
-                  className="flex w-full items-center justify-between gap-4 rounded-xl px-4 py-3 text-left text-base outline-none hover:bg-muted/70 focus-visible:bg-muted/70"
+                  className={cn(
+                    'flex w-full items-center justify-between gap-4 rounded-xl text-left outline-none hover:bg-muted/70 focus-visible:bg-muted/70',
+                    compact ? 'px-3 py-2 text-sm' : 'px-4 py-3 text-base',
+                  )}
                 >
                   <span className="truncate">{o.label}</span>
-                  {selected && <Check className="size-5 shrink-0" strokeWidth={2} aria-hidden />}
+                  {selected && (
+                    <Check
+                      className={cn('shrink-0', compact ? 'size-4' : 'size-5')}
+                      strokeWidth={2}
+                      aria-hidden
+                    />
+                  )}
                 </button>
               </div>
             )
