@@ -127,8 +127,9 @@ const BUCKET: Record<string, "needs" | "wants" | "savings"> = {
   INVESTMENTS: "savings",
 };
 
-// Spending for each of the 6 months up to and including this one, for the
-// charts: the total, and split into needs, wants and savings & debt.
+// Spending for each month up to and including this one (6 by default, or
+// ?months= from 1 to 24), for the charts: the total, split into needs, wants
+// and savings & debt, plus debt repayments on their own.
 // Only expenses count (not income or adjustments).
 budgetsRouter.get("/:month/history", async (req, res) => {
   const month = monthParam(req.params.month); // which month we are querying history for
@@ -151,13 +152,21 @@ budgetsRouter.get("/:month/history", async (req, res) => {
       })),
     ),
   ]);
+  // looks up a category's group by its id, so we can split spending into needs/wants/savings
   const groupOf = new Map(categories.map((c) => [c.id, c.group]));
 
   const months = perMonth.map(({ month: m, rows }) => {
-    const amounts = { needs: [] as string[], wants: [] as string[], savings: [] as string[] };
+    const amounts = {
+      needs: [] as string[],
+      wants: [] as string[],
+      savings: [] as string[],
+      debt: [] as string[],
+    };
     for (const row of rows) {
-      const bucket = BUCKET[groupOf.get(row.categoryId!) ?? ""];
+      const group = groupOf.get(row.categoryId!) ?? ""; // e.g. "DEBT"
+      const bucket = BUCKET[group]; // e.g. "savings"
       if (bucket) amounts[bucket].push(row._sum.amount!.toFixed(2));
+      if (group === "DEBT") amounts.debt.push(row._sum.amount!.toFixed(2));
     }
     return {
       month: m,
@@ -165,6 +174,7 @@ budgetsRouter.get("/:month/history", async (req, res) => {
       needs: sumMoney(amounts.needs),
       wants: sumMoney(amounts.wants),
       savings: sumMoney(amounts.savings),
+      debt: sumMoney(amounts.debt),
     };
   });
 

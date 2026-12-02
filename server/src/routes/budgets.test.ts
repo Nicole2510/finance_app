@@ -308,8 +308,14 @@ describe("spending history", () => {
       needs: "1000.30",
       wants: "45.50",
       savings: "175.25", // savings, debt and investments together
+      debt: "50.00", // debt repayments on their own (they count as spending on Trends)
     });
-    expect(body.months[0]).toMatchObject({ needs: "0.00", wants: "0.00", savings: "0.00" });
+    expect(body.months[0]).toMatchObject({
+      needs: "0.00",
+      wants: "0.00",
+      savings: "0.00",
+      debt: "0.00",
+    });
   });
 
   it("rejects a bad month", async () => {
