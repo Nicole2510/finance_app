@@ -315,6 +315,37 @@ describe("spending history", () => {
   it("rejects a bad month", async () => {
     expect((await alice.get("/api/budgets/2026-13/history")).status).toBe(400);
   });
+
+  it("returns as many months as ?months= asks for, ending at the month given", async () => {
+    const { account, groceries } = await setUp(alice);
+    await spend(alice, account.id, groceries, "12.00", "2025-12-10");
+
+    const res = await alice.get("/api/budgets/2026-11/history?months=12");
+
+    expect(res.status).toBe(200);
+    expect(res.body.months).toHaveLength(12);
+    expect(res.body.months[0]).toMatchObject({ month: "2025-12", spent: "12.00" });
+    expect(res.body.months.at(-1).month).toBe("2026-11");
+  });
+
+  it("allows from 1 up to 24 months", async () => {
+    await setUp(alice);
+    const one = await alice.get("/api/budgets/2026-11/history?months=1");
+    const most = await alice.get("/api/budgets/2026-11/history?months=24");
+
+    expect(one.body.months.map((m: { month: string }) => m.month)).toEqual(["2026-11"]);
+    expect(most.body.months).toHaveLength(24);
+    expect(most.body.months[0].month).toBe("2024-12");
+  });
+
+  it("rejects a months value that isn't a whole number from 1 to 24", async () => {
+    await setUp(alice);
+    for (const bad of ["0", "25", "-3", "2.5", "twelve"]) {
+      const res = await alice.get(`/api/budgets/2026-11/history?months=${bad}`);
+      expect(res.status, `?months=${bad}`).toBe(400);
+      expect(res.body.error).toMatch(/month/i);
+    }
+  });
 });
 
 describe("income for the month", () => {

@@ -16,6 +16,12 @@ const amountSchema = z.strictObject({
   amount: moneySchema.refine((value) => Number(value) > 0, "amount must be above zero"),
 });
 
+const historyMonthsSchema = z.coerce
+  .number("months must be a number")
+  .int("months must be a whole number") // only accepts whole numbers
+  .min(1, "months must be at least 1") // at least 1 month
+  .max(24, "months can't be more than 24");
+
 // A month in the URL, e.g. /api/budgets/2026-10
 function monthParam(value: unknown) {
   return parseBody(monthSchema, value);
@@ -125,13 +131,17 @@ const BUCKET: Record<string, "needs" | "wants" | "savings"> = {
 // charts: the total, and split into needs, wants and savings & debt.
 // Only expenses count (not income or adjustments).
 budgetsRouter.get("/:month/history", async (req, res) => {
-  const month = monthParam(req.params.month);
+  const month = monthParam(req.params.month); // which month we are querying history for
+  const monthsCount = parseBody(
+    historyMonthsSchema,
+    req.query.months ?? 6, // default to 6 months if not specified
+  );
   const userId = req.user!.id;
 
   const [categories, perMonth] = await Promise.all([
     prisma.category.findMany({ where: { userId }, select: { id: true, group: true } }),
     Promise.all(
-      lastMonths(month, 6).map(async (m) => ({
+      lastMonths(month, monthsCount).map(async (m) => ({
         month: m,
         rows: await prisma.transaction.groupBy({
           by: ["categoryId"],
