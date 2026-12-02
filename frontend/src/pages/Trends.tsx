@@ -1,14 +1,48 @@
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { useApiFetch } from '../lib/api'
 import { currentMonth } from '../lib/dates'
+import { spendingOnly, type HistoryMonth } from '../lib/charts/trend'
 import MonthSwitcher from '../components/transactions/MonthSwitcher'
 import OverviewHeader from '../components/overview/OverviewHeader'
 import OverviewTabs from '../components/overview/OverviewTabs'
+import { FormError } from '../components/form'
+
+// The chart library only downloads when a chart is on screen
+const SpendingOverTimeCard = lazy(() => import('../components/trends/SpendingOverTimeCard'))
+
+type History = { months: HistoryMonth[] }
+
+// A card-shaped space while the chart loads, so the page doesn't jump
+const chartPlaceholder = <div className="min-h-[400px] rounded-[22px] bg-card" />
 
 // The Trends tab: how your money changes over the months up to the one chosen
 function Trends() {
+  const apiFetch = useApiFetch()
   // The month lives in the URL (?month=2026-11), shared with the Overview tab
   const [params, setParams] = useSearchParams()
   const month = params.get('month') ?? currentMonth()
+
+  // The 12 months up to the chosen one. Stored with the month it's for, so a
+  // slow answer can't show on the wrong month.
+  const [result, setResult] = useState<{
+    month: string
+    data?: History
+    error?: string
+  } | null>(null)
+  useEffect(() => {
+    let stale = false
+    apiFetch<History>(`/api/budgets/${month}/history?months=12`)
+      .then((data) => !stale && setResult({ month, data }))
+      .catch((err: Error) => !stale && setResult({ month, error: err.message }))
+    return () => {
+      stale = true
+    }
+  }, [apiFetch, month])
+  const current = result?.month === month ? result : null
+  // Needs, wants and debt per month, worked out once per answer from the server
+  const data = current?.data
+  const spending = useMemo(() => (data ? spendingOnly(data.months) : null), [data])
 
   return (
     <div className="-m-8 min-h-[calc(100dvh)] bg-[#f4f3f8] p-8 max-[860px]:-mx-4 max-[860px]:-mt-6 max-[860px]:px-4 max-[860px]:pt-6">
@@ -22,13 +56,15 @@ function Trends() {
           </div>
         </div>
 
-        {/* Where the charts will go */}
-        <section className="flex min-h-[320px] flex-col gap-3.5 rounded-[22px] bg-card p-5">
-          <h2 className="text-lg font-medium">Spending over time</h2>
-          <p className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-            The 12-month chart comes next.
-          </p>
-        </section>
+        {current?.error ? (
+          <FormError>{current.error}</FormError>
+        ) : !spending ? (
+          chartPlaceholder
+        ) : (
+          <Suspense fallback={chartPlaceholder}>
+            <SpendingOverTimeCard months={spending} />
+          </Suspense>
+        )}
       </div>
     </div>
   )
