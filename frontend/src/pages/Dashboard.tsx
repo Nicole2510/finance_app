@@ -11,13 +11,10 @@ import SpendingPlanCard from '../components/overview/SpendingPlanCard'
 import IncomeCard from '../components/overview/IncomeCard'
 import CategoryCompareCard from '../components/overview/CategoryCompareCard'
 import WhereItWentCard from '../components/overview/WhereItWentCard'
-import BudgetVsActualCard from '../components/overview/BudgetVsActualCard'
-import type { MonthSplit } from '../lib/charts/monthly'
 import { FormError } from '../components/form'
 
 // The chart library only downloads when a chart is on screen
 const LeftToSpendCard = lazy(() => import('../components/overview/LeftToSpendCard'))
-const MonthlySpendingCard = lazy(() => import('../components/overview/MonthlySpendingCard'))
 
 function greeting() {
   const hour = new Date().getHours()
@@ -25,8 +22,6 @@ function greeting() {
   if (hour < 18) return 'Good afternoon'
   return 'Good evening'
 }
-
-type History = { months: (MonthSplit & { spent: string })[] }
 
 // A card-shaped space while a chart loads, so the page doesn't jump
 const chartPlaceholder = <div className="min-h-[260px] rounded-[22px] bg-card" />
@@ -68,18 +63,6 @@ function Dashboard() {
     }
   }, [apiFetch, month])
 
-  // The last 6 months of spending, for the monthly chart
-  const [history, setHistory] = useState<{ month: string; data: History } | null>(null)
-  useEffect(() => {
-    let stale = false
-    apiFetch<History>(`/api/budgets/${month}/history`)
-      .then((data) => !stale && setHistory({ month, data }))
-      .catch(() => !stale && setHistory({ month, data: { months: [] } }))
-    return () => {
-      stale = true
-    }
-  }, [apiFetch, month])
-
   useEffect(() => {
     let stale = false
     apiFetch<BudgetMonth>(`/api/budgets/${month}`)
@@ -92,7 +75,6 @@ function Dashboard() {
 
   const current = result?.month === month ? result : null
   const data = current?.data
-  const months = history?.month === month ? history.data.months : null
   const lastMonth = previous?.month === month ? previous.lines : null
 
   return (
@@ -105,14 +87,14 @@ function Dashboard() {
             {user?.firstName ? `, ${user.firstName}` : ''}!
           </h1>
           <Link
-            to="/transactions"
+            to="/transactions?open=new"
             className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-[15px] font-medium text-primary-foreground no-underline hover:bg-primary/90"
           >
             <Plus size={16} aria-hidden /> Add transaction
           </Link>
         </div>
 
-        <div className="rounded-[14px] bg-card self-start">
+        <div className="self-start rounded-[14px] bg-card">
           <MonthSwitcher month={month} onChange={(m) => setParams({ month: m })} />
         </div>
 
@@ -124,7 +106,7 @@ function Dashboard() {
           <>
             <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3 @3xl:@max-5xl:[&>*:last-child]:col-span-2">
               <AccountsCard accounts={accounts} />
-              <SpendingPlanCard lines={data.categories} />
+              <SpendingPlanCard lines={data.categories} month={month} />
               <Suspense fallback={chartPlaceholder}>
                 <LeftToSpendCard income={data.income} lines={data.categories} />
               </Suspense>
@@ -137,16 +119,6 @@ function Dashboard() {
                 <div className="min-h-[190px] rounded-[22px] bg-primary/80" />
               )}
               <WhereItWentCard lines={data.categories} />
-            </div>
-            <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
-              <BudgetVsActualCard income={data.income} lines={data.categories} />
-              {months ? (
-                <Suspense fallback={chartPlaceholder}>
-                  <MonthlySpendingCard months={months} />
-                </Suspense>
-              ) : (
-                chartPlaceholder
-              )}
             </div>
           </>
         )}

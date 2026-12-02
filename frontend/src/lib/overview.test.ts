@@ -8,7 +8,6 @@ import {
   spendingTrend,
   spendShares,
   payTimeline,
-  budgetVsActual,
   compareCategories,
 } from './overview'
 import type { Account, BudgetLine, MonthIncome } from './types'
@@ -216,21 +215,6 @@ describe('payTimeline', () => {
     )
     expect(none.status).toBeNull()
     expect(none.paydays).toEqual([])
-  })
-})
-
-describe('budgetVsActual', () => {
-  it('puts income first, then each share against its budget', () => {
-    const rows = budgetVsActual({ expected: '2400', received: '2650.5', paydays: [] }, [
-      line('NEEDS', '1000.00', '900.00'),
-      line('WANTS', '300.00', '450.00'),
-    ])
-    expect(rows.map((r) => [r.label, r.budget, r.actual, r.over])).toEqual([
-      ['Income', '2400.00', '2650.50', false],
-      ['Needs', '1000.00', '900.00', false],
-      ['Wants', '300.00', '450.00', true],
-      ['Savings & debt', '0.00', '0.00', false],
-    ])
   })
 })
 

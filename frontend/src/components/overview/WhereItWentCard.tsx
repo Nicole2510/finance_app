@@ -20,7 +20,7 @@ function WhereItWentCard({ lines }: { lines: BudgetLine[] }) {
   return (
     <section className="flex min-h-[190px] flex-col gap-3.5 rounded-[22px] bg-card p-5">
       <h2 className="text-lg font-medium">Where it went</h2>
-      <div className="flex flex-1 items-center gap-[22px]">
+      <div className="flex flex-1 flex-col items-center justify-center gap-4">
         <svg
           viewBox="0 0 120 120"
           role="img"
@@ -29,7 +29,7 @@ function WhereItWentCard({ lines }: { lines: BudgetLine[] }) {
               ? 'Nothing spent yet'
               : shares.map((s) => `${s.label} ${s.percent} percent`).join(', ')
           }
-          className="size-28 flex-none"
+          className="aspect-square w-full max-w-[220px]"
         >
           <g fill="none" strokeWidth="20" transform="rotate(-90 60 60)">
             {empty ? (
@@ -49,15 +49,15 @@ function WhereItWentCard({ lines }: { lines: BudgetLine[] }) {
             )}
           </g>
         </svg>
-        <ul className="flex max-w-[280px] flex-1 flex-col gap-2.5 text-[15px]">
+        <ul className="flex flex-wrap justify-center gap-x-[18px] gap-y-2 text-sm">
           {shares.map((s) => (
-            <li key={s.id} className="flex items-center gap-2.5">
+            <li key={s.id} className="flex items-center gap-2">
               <span
                 className="size-2.5 rounded-full"
                 style={{ background: COLOR[s.id] }}
                 aria-hidden
               />
-              <span className="flex-1">{s.label}</span>
+              <span>{s.label}</span>
               <span className="text-muted-foreground tabular-nums">
                 {empty ? '–' : `${s.percent}%`}
               </span>

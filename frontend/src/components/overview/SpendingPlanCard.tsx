@@ -13,7 +13,7 @@ const wholeDollars = (amount: string) =>
 
 // This month's spending, as a column per share: filled up to what's spent,
 // with the rest of its budget hatched, and a red badge when over
-function SpendingPlanCard({ lines }: { lines: BudgetLine[] }) {
+function SpendingPlanCard({ lines, month }: { lines: BudgetLine[]; month: string }) {
   const shares = buckets(lines)
   const spent = sumAmounts(lines.map((l) => l.spent))
   const tallest = Math.max(1, ...shares.map((s) => Math.max(Number(s.spent), Number(s.budgeted))))
@@ -24,7 +24,7 @@ function SpendingPlanCard({ lines }: { lines: BudgetLine[] }) {
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-medium">Spending plan</h2>
         <Link
-          to="/budgets"
+          to={`/budgets?month=${month}`}
           className="inline-flex items-center gap-1 rounded-full border border-border px-3.5 py-2 text-sm text-foreground no-underline hover:bg-muted"
         >
           Budgets <ChevronRight size={14} aria-hidden />
@@ -49,7 +49,10 @@ function SpendingPlanCard({ lines }: { lines: BudgetLine[] }) {
             const fill = px(s.spent)
             const budget = px(s.budgeted)
             return (
-              <div key={s.id} className="flex flex-col justify-between gap-6 border-l border-[#e3ddf5]">
+              <div
+                key={s.id}
+                className="flex flex-col justify-between gap-6 border-l border-[#e3ddf5]"
+              >
                 <div className="pl-2.5">
                   <p className="font-semibold tabular-nums">${wholeDollars(s.spent)}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">

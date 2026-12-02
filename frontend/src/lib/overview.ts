@@ -165,34 +165,6 @@ export function payTimeline(income: MonthIncome, month: string, todayKey: string
   }
 }
 
-export type BudgetRow = {
-  id: 'income' | BucketSpend['id']
-  label: string
-  budget: string // expected, for income
-  actual: string // received, for income
-  over: boolean // spent past the budget (never for income)
-}
-
-// Budget against actual for income and each share of spending
-export function budgetVsActual(income: MonthIncome, lines: BudgetLine[]): BudgetRow[] {
-  return [
-    {
-      id: 'income',
-      label: 'Income',
-      budget: money(cents(income.expected)),
-      actual: money(cents(income.received)),
-      over: false,
-    },
-    ...buckets(lines).map((b) => ({
-      id: b.id,
-      label: b.label,
-      budget: b.budgeted,
-      actual: b.spent,
-      over: b.over,
-    })),
-  ]
-}
-
 export type CompareGroup = 'all' | 'needs' | 'wants' | 'savings'
 
 export type CategoryChange = {

@@ -87,7 +87,7 @@ function AccountsCard({ accounts }: { accounts: Account[] }) {
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-medium">My accounts</h2>
         <Link
-          to="/accounts"
+          to="/accounts?open=new"
           className="inline-flex items-center gap-1.5 rounded-full bg-muted px-4 py-2 text-sm font-medium text-foreground no-underline hover:bg-accent"
         >
           <Plus size={15} aria-hidden /> Add account
@@ -169,7 +169,7 @@ function AccountsCard({ accounts }: { accounts: Account[] }) {
         </div>
       ) : (
         <Link
-          to="/accounts"
+          to="/accounts?open=new"
           className="grid aspect-[1.586] w-full max-w-[360px] place-items-center rounded-[18px] border-2 border-dashed border-border text-muted-foreground no-underline hover:border-primary/40"
         >
           <span className="flex flex-col items-center gap-2">
