@@ -50,7 +50,21 @@ function Transactions() {
     categories: Category[]
     sources: IncomeSource[]
   } | null>(null)
-  const [form, setForm] = useState<{ transaction?: Transaction } | null>(null)
+  // ?open=new (e.g. from the Overview) opens the add form straight away
+  const [form, setForm] = useState<{ transaction?: Transaction } | null>(
+    params.get('open') === 'new' ? {} : null,
+  )
+  // ...then leaves the address, keeping the rest (like the month)
+  useEffect(() => {
+    if (!params.has('open')) return
+    setParams(
+      (p) => {
+        p.delete('open')
+        return p
+      },
+      { replace: true },
+    )
+  }, [params, setParams])
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const [deleting, setDeleting] = useState<Transaction | null>(null)
   const [importing, setImporting] = useState(false)

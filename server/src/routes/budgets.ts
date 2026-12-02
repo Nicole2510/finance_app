@@ -16,6 +16,12 @@ const amountSchema = z.strictObject({
   amount: moneySchema.refine((value) => Number(value) > 0, "amount must be above zero"),
 });
 
+const historyMonthsSchema = z.coerce
+  .number("months must be a number")
+  .int("months must be a whole number") // only accepts whole numbers
+  .min(1, "months must be at least 1") // at least 1 month
+  .max(24, "months can't be more than 24");
+
 // A month in the URL, e.g. /api/budgets/2026-10
 function monthParam(value: unknown) {
   return parseBody(monthSchema, value);
@@ -112,21 +118,65 @@ budgetsRouter.get("/:month", async (req, res) => {
   });
 });
 
-// Total spending for each of the 6 months up to and including this one, for
-// the spending chart. Only expenses count (not income or adjustments).
+// Which share of 50/30/20 a category's spending counts towards
+const BUCKET: Record<string, "needs" | "wants" | "savings"> = {
+  NEEDS: "needs",
+  WANTS: "wants",
+  SAVINGS: "savings",
+  DEBT: "savings",
+  INVESTMENTS: "savings",
+};
+
+// Spending for each month up to and including this one (6 by default, or
+// ?months= from 1 to 24), for the charts: the total, split into needs, wants
+// and savings & debt, plus debt repayments on their own.
+// Only expenses count (not income or adjustments).
 budgetsRouter.get("/:month/history", async (req, res) => {
-  const month = monthParam(req.params.month);
+  const month = monthParam(req.params.month); // which month we are querying history for
+  const monthsCount = parseBody(
+    historyMonthsSchema,
+    req.query.months ?? 6, // default to 6 months if not specified
+  );
   const userId = req.user!.id;
 
-  const months = await Promise.all(
-    lastMonths(month, 6).map(async (m) => {
-      const { _sum } = await prisma.transaction.aggregate({
-        where: { userId, type: "EXPENSE", date: monthRange(m) },
-        _sum: { amount: true },
-      });
-      return { month: m, spent: _sum.amount?.toFixed(2) ?? "0.00" };
-    }),
-  );
+  const [categories, perMonth] = await Promise.all([
+    prisma.category.findMany({ where: { userId }, select: { id: true, group: true } }),
+    Promise.all(
+      lastMonths(month, monthsCount).map(async (m) => ({
+        month: m,
+        rows: await prisma.transaction.groupBy({
+          by: ["categoryId"],
+          where: { userId, type: "EXPENSE", date: monthRange(m) },
+          _sum: { amount: true },
+        }),
+      })),
+    ),
+  ]);
+  // looks up a category's group by its id, so we can split spending into needs/wants/savings
+  const groupOf = new Map(categories.map((c) => [c.id, c.group]));
+
+  const months = perMonth.map(({ month: m, rows }) => {
+    const amounts = {
+      needs: [] as string[],
+      wants: [] as string[],
+      savings: [] as string[],
+      debt: [] as string[],
+    };
+    for (const row of rows) {
+      const group = groupOf.get(row.categoryId!) ?? ""; // e.g. "DEBT"
+      const bucket = BUCKET[group]; // e.g. "savings"
+      if (bucket) amounts[bucket].push(row._sum.amount!.toFixed(2));
+      if (group === "DEBT") amounts.debt.push(row._sum.amount!.toFixed(2));
+    }
+    return {
+      month: m,
+      spent: sumMoney(rows.map((r) => r._sum.amount!.toFixed(2))),
+      needs: sumMoney(amounts.needs),
+      wants: sumMoney(amounts.wants),
+      savings: sumMoney(amounts.savings),
+      debt: sumMoney(amounts.debt),
+    };
+  });
 
   res.json({ months });
 });

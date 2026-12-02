@@ -252,13 +252,15 @@ describe("spending history", () => {
     const res = await alice.get("/api/budgets/2026-11/history");
 
     expect(res.status).toBe(200);
-    expect(res.body.months).toEqual([
-      { month: "2026-06", spent: "0.00" },
-      { month: "2026-07", spent: "0.00" },
-      { month: "2026-08", spent: "0.00" },
-      { month: "2026-09", spent: "45.00" },
-      { month: "2026-10", spent: "0.00" },
-      { month: "2026-11", spent: "0.30" },
+    expect(
+      res.body.months.map((m: { month: string; spent: string }) => [m.month, m.spent]),
+    ).toEqual([
+      ["2026-06", "0.00"],
+      ["2026-07", "0.00"],
+      ["2026-08", "0.00"],
+      ["2026-09", "45.00"],
+      ["2026-10", "0.00"],
+      ["2026-11", "0.30"],
     ]);
   });
 
@@ -284,8 +286,71 @@ describe("spending history", () => {
     expect(body.months.find((m: { month: string }) => m.month === "2026-01").spent).toBe("0.00");
   });
 
+  it("splits each month into needs, wants and savings & debt, exactly", async () => {
+    const { account, groceries, rent } = await setUp(alice);
+    const { body: categories } = await alice.get("/api/categories");
+    const idOf = (group: string) => categories.find((c: { group: string }) => c.group === group).id;
+    const { body: pets } = await alice.post("/api/categories", { name: "Pets", group: "WANTS" });
+    await spend(alice, account.id, rent, "1000.00", "2026-11-01");
+    await spend(alice, account.id, groceries, "0.10", "2026-11-03");
+    await spend(alice, account.id, groceries, "0.20", "2026-11-04");
+    await spend(alice, account.id, pets.id, "45.50", "2026-11-05");
+    await spend(alice, account.id, idOf("SAVINGS"), "100.00", "2026-11-06");
+    await spend(alice, account.id, idOf("DEBT"), "50.00", "2026-11-07");
+    await spend(alice, account.id, idOf("INVESTMENTS"), "25.25", "2026-11-08");
+
+    const { body } = await alice.get("/api/budgets/2026-11/history");
+    const november = body.months.at(-1);
+
+    expect(november).toEqual({
+      month: "2026-11",
+      spent: "1221.05",
+      needs: "1000.30",
+      wants: "45.50",
+      savings: "175.25", // savings, debt and investments together
+      debt: "50.00", // debt repayments on their own (they count as spending on Trends)
+    });
+    expect(body.months[0]).toMatchObject({
+      needs: "0.00",
+      wants: "0.00",
+      savings: "0.00",
+      debt: "0.00",
+    });
+  });
+
   it("rejects a bad month", async () => {
     expect((await alice.get("/api/budgets/2026-13/history")).status).toBe(400);
+  });
+
+  it("returns as many months as ?months= asks for, ending at the month given", async () => {
+    const { account, groceries } = await setUp(alice);
+    await spend(alice, account.id, groceries, "12.00", "2025-12-10");
+
+    const res = await alice.get("/api/budgets/2026-11/history?months=12");
+
+    expect(res.status).toBe(200);
+    expect(res.body.months).toHaveLength(12);
+    expect(res.body.months[0]).toMatchObject({ month: "2025-12", spent: "12.00" });
+    expect(res.body.months.at(-1).month).toBe("2026-11");
+  });
+
+  it("allows from 1 up to 24 months", async () => {
+    await setUp(alice);
+    const one = await alice.get("/api/budgets/2026-11/history?months=1");
+    const most = await alice.get("/api/budgets/2026-11/history?months=24");
+
+    expect(one.body.months.map((m: { month: string }) => m.month)).toEqual(["2026-11"]);
+    expect(most.body.months).toHaveLength(24);
+    expect(most.body.months[0].month).toBe("2024-12");
+  });
+
+  it("rejects a months value that isn't a whole number from 1 to 24", async () => {
+    await setUp(alice);
+    for (const bad of ["0", "25", "-3", "2.5", "twelve"]) {
+      const res = await alice.get(`/api/budgets/2026-11/history?months=${bad}`);
+      expect(res.status, `?months=${bad}`).toBe(400);
+      expect(res.body.error).toMatch(/month/i);
+    }
   });
 });
 

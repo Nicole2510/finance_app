@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { useApiFetch } from '../lib/api'
 import type { Account, AccountType, Transaction } from '../lib/types'
@@ -28,7 +28,13 @@ function Accounts() {
   const { id } = useParams() // the selected account comes from the URL
   const [accounts, setAccounts] = useState<Account[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
+  // ?open=new (e.g. from the Overview) opens the add form straight away
+  const [params, setParams] = useSearchParams()
+  const [adding, setAdding] = useState(params.get('open') === 'new')
+  // ...then leaves the address, so a refresh doesn't open it again
+  useEffect(() => {
+    if (params.has('open')) setParams({}, { replace: true })
+  }, [params, setParams])
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [reconciling, setReconciling] = useState(false)
