@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import ProtectedLayout from './components/ProtectedLayout'
 import Home from './pages/Home'
 import Dashboard from './pages/Dashboard'
+import Trends from './pages/Trends'
 import ComingSoon from './pages/ComingSoon'
 import Settings from './pages/Settings'
 import Budgets from './pages/Budgets'
@@ -23,6 +24,7 @@ function App() {
       {/* Pages below require sign-in */}
       <Route element={<ProtectedLayout />}>
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/dashboard/trends" element={<Trends />} />
         {/* The profile now lives in Settings */}
         <Route path="/profile" element={<Navigate to="/settings" replace />} />
         <Route path="/accounts/:id?" element={<Accounts />} />
