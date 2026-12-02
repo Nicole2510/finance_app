@@ -1,14 +1,14 @@
 import type { ChartOption } from './echarts'
 import { shortMonth } from './spending'
-import { axisLabel, chartColors, shortMoney, tooltip } from './theme'
+import { axisLabel, chartColors, shareColors, shortMoney, tooltip } from './theme'
 import { formatMoney } from '../money'
 
 export type MonthSplit = { month: string; needs: string; wants: string; savings: string }
 
 const STACK = [
-  { key: 'needs', name: 'Needs', color: chartColors.violet },
-  { key: 'wants', name: 'Wants', color: chartColors.ink },
-  { key: 'savings', name: 'Savings & debt', color: chartColors.violetSoft },
+  { key: 'needs', name: 'Needs', color: shareColors.needs },
+  { key: 'wants', name: 'Wants', color: shareColors.wants },
+  { key: 'savings', name: 'Savings & debt', color: shareColors.savings },
 ] as const
 
 // The Overview's monthly spending chart: one bar per month, stacked as

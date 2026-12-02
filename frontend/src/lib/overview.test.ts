@@ -3,7 +3,7 @@ import {
   accountGroups,
   buckets,
   leftToSpend,
-  mainAccount,
+  cardOrder,
   netWorth,
   spendingTrend,
   spendShares,
@@ -60,13 +60,20 @@ describe('accounts', () => {
     ])
   })
 
-  it('shows the non-card account holding the most money on the card', () => {
-    expect(mainAccount(accounts)?.name).toBe('Chequing')
+  it('flips through everyday accounts by balance, then cards, skipping archived ones', () => {
+    expect(cardOrder(accounts).map((a) => a.name)).toEqual([
+      'Chequing',
+      'Savings',
+      'Wallet',
+      'Visa',
+    ])
   })
 
-  it('falls back to a card when that is all there is, and to nothing with no accounts', () => {
-    expect(mainAccount([account('Visa', 'CREDIT_CARD', '-50.00')])?.name).toBe('Visa')
-    expect(mainAccount([])).toBeUndefined()
+  it('works with only cards, or no accounts at all', () => {
+    expect(cardOrder([account('Visa', 'CREDIT_CARD', '-50.00')]).map((a) => a.name)).toEqual([
+      'Visa',
+    ])
+    expect(cardOrder([])).toEqual([])
   })
 })
 

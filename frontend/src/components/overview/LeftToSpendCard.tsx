@@ -10,10 +10,13 @@ import type { BudgetLine, MonthIncome } from '../../lib/types'
 const LEGEND = [
   { label: 'Spent', color: chartColors.violet },
   { label: 'Budgeted', color: chartColors.violetPale },
-  { label: 'Unallocated', color: chartColors.amber },
+  { label: 'Unallocated', color: chartColors.peach },
 ]
 
-// A half ring of this month's income: spent, still in budgets, not budgeted
+const whole = (amount: string) => Math.round(Math.abs(Number(amount))).toLocaleString('en-CA')
+
+// A ring of this month's income: spent, still in budgets, not budgeted, with
+// what's left in the middle
 function LeftToSpendCard({ income, lines }: { income: MonthIncome; lines: BudgetLine[] }) {
   const split = leftToSpend(income, lines)
   const noIncome = Number(income.received) === 0
@@ -29,14 +32,13 @@ function LeftToSpendCard({ income, lines }: { income: MonthIncome; lines: Budget
       series: [
         {
           type: 'pie',
-          radius: ['72%', '96%'],
-          center: ['50%', '86%'],
-          startAngle: 180,
-          endAngle: 0,
+          radius: ['74%', '96%'],
           padAngle: 2,
-          itemStyle: { borderRadius: 10 },
+          itemStyle: { borderRadius: 8 },
           label: { show: false },
           emphasis: { scale: false },
+          // Start at the top and go clockwise, like a clock
+          startAngle: 90,
           data: noIncome
             ? [{ value: 1, name: 'No income yet', itemStyle: { color: chartColors.line } }]
             : [
@@ -53,7 +55,7 @@ function LeftToSpendCard({ income, lines }: { income: MonthIncome; lines: Budget
                 {
                   value: Number(split.unallocated),
                   name: 'Unallocated',
-                  itemStyle: { color: chartColors.amber },
+                  itemStyle: { color: chartColors.peach },
                 },
               ],
         },
@@ -63,35 +65,42 @@ function LeftToSpendCard({ income, lines }: { income: MonthIncome; lines: Budget
   )
 
   return (
-    <section className="flex flex-col items-center justify-center gap-3.5 rounded-[22px] bg-card p-5">
-      <div className="relative w-full max-w-[270px]">
-        <EChart
-          option={option}
-          label={`This month's income: ${formatMoney(split.spent)} spent, ${formatMoney(split.inBudgets)} still budgeted, ${formatMoney(split.unallocated)} unallocated`}
-          className="aspect-[1.6]"
-        />
-        <div className="pointer-events-none absolute inset-x-0 bottom-1 text-center">
-          <p
-            className={cn(
-              'text-[30px] font-semibold tracking-tight tabular-nums',
-              over && 'text-destructive',
-            )}
-          >
-            <span className="text-[#b9b4c9]">{over ? '−$' : '$'}</span>
-            {Math.round(Math.abs(Number(split.left))).toLocaleString('en-CA')}
-          </p>
-          <p className="text-sm text-muted-foreground">
-            {noIncome ? 'No income yet' : over ? 'Spent more than received' : 'Left to spend'}
-          </p>
+    <section className="flex flex-col gap-3.5 rounded-[22px] bg-card p-5">
+      <h2 className="text-lg font-medium">Left to spend</h2>
+      <div className="flex flex-1 flex-col items-center justify-center gap-4">
+        <div className="relative w-full max-w-[260px]">
+          <EChart
+            option={option}
+            label={`This month's income: ${formatMoney(split.spent)} spent, ${formatMoney(split.inBudgets)} still budgeted, ${formatMoney(split.unallocated)} unallocated`}
+            className="aspect-square"
+          />
+          <div className="pointer-events-none absolute inset-0 grid place-content-center px-12 text-center">
+            <p
+              className={cn(
+                'text-[34px] font-semibold tracking-tight tabular-nums',
+                over && 'text-destructive',
+              )}
+            >
+              <span className="text-[#b9b4c9]">{over ? '−$' : '$'}</span>
+              {whole(split.left)}
+            </p>
+            <p className="text-sm leading-snug text-muted-foreground">
+              {noIncome
+                ? 'No income yet'
+                : over
+                  ? 'Spent more than received'
+                  : `of $${whole(income.received)} received`}
+            </p>
+          </div>
         </div>
-      </div>
-      <div className="flex flex-wrap justify-center gap-[18px] text-sm">
-        {LEGEND.map((l) => (
-          <span key={l.label} className="flex items-center gap-2">
-            <span className="size-2.5 rounded-full" style={{ background: l.color }} aria-hidden />
-            {l.label}
-          </span>
-        ))}
+        <div className="flex flex-wrap justify-center gap-x-[18px] gap-y-2 text-sm">
+          {LEGEND.map((l) => (
+            <span key={l.label} className="flex items-center gap-2">
+              <span className="size-2.5 rounded-full" style={{ background: l.color }} aria-hidden />
+              {l.label}
+            </span>
+          ))}
+        </div>
       </div>
     </section>
   )

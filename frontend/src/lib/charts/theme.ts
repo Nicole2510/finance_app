@@ -11,7 +11,16 @@ export const chartColors = {
   green: '#2f8a5b',
   red: '#b84653',
   amber: '#e0a54b',
+  peach: '#f2c3a0',
   blue: '#3f78b5',
+}
+
+// One colour per share of spending, used by every Overview chart:
+// soft lavender, blue and pink
+export const shareColors = {
+  needs: '#a58adb',
+  wants: '#91b5e5',
+  savings: '#d8a5c0',
 }
 
 export const chartFont = "'Geist Variable', system-ui, sans-serif"

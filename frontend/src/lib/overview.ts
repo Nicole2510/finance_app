@@ -30,13 +30,15 @@ export function accountGroups(accounts: Account[]) {
   })
 }
 
-// The account shown on the card: the active non-card account holding the
-// most money, else any active account
-export function mainAccount(accounts: Account[]): Account | undefined {
+// The accounts in the order the card flips through them: everyday accounts
+// with the most money first, then credit cards (active accounts only)
+export function cardOrder(accounts: Account[]): Account[] {
+  const byBalance = (a: Account, b: Account) => cents(b.currentBalance) - cents(a.currentBalance)
   const list = active(accounts)
-  const banking = list.filter((a) => a.type !== 'CREDIT_CARD')
-  const pool = banking.length > 0 ? banking : list
-  return [...pool].sort((a, b) => cents(b.currentBalance) - cents(a.currentBalance))[0]
+  return [
+    ...list.filter((a) => a.type !== 'CREDIT_CARD').sort(byBalance),
+    ...list.filter((a) => a.type === 'CREDIT_CARD').sort(byBalance),
+  ]
 }
 
 export type BucketSpend = {

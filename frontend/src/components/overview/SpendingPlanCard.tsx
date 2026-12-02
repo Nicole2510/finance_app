@@ -1,12 +1,11 @@
 import { Link } from 'react-router'
 import { ChevronRight } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { sumAmounts } from '../../lib/money'
 import { buckets } from '../../lib/overview'
+import { shareColors } from '../../lib/charts/theme'
 import type { BudgetLine } from '../../lib/types'
 
 const BAR_HEIGHT = 100 // px for the tallest column
-const FILL = { needs: 'bg-primary', wants: 'bg-foreground', savings: 'bg-[#9b7be3]' }
 
 // Whole dollars for the big headline number: "$2,038"
 const wholeDollars = (amount: string) =>
@@ -50,7 +49,7 @@ function SpendingPlanCard({ lines }: { lines: BudgetLine[] }) {
             const fill = px(s.spent)
             const budget = px(s.budgeted)
             return (
-              <div key={s.id} className="flex flex-col justify-between border-l border-[#e3ddf5]">
+              <div key={s.id} className="flex flex-col justify-between gap-6 border-l border-[#e3ddf5]">
                 <div className="pl-2.5">
                   <p className="font-semibold tabular-nums">${wholeDollars(s.spent)}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
@@ -64,11 +63,14 @@ function SpendingPlanCard({ lines }: { lines: BudgetLine[] }) {
                   style={{ height: Math.max(budget, fill, Number(s.spent) > 0 ? 6 : 0) }}
                 >
                   <div
-                    className={cn('absolute inset-x-0 bottom-0 rounded-t-[14px]', FILL[s.id])}
-                    style={{ height: Math.max(fill, Number(s.spent) > 0 ? 6 : 0) }}
+                    className="absolute inset-x-0 bottom-0 rounded-t-[14px]"
+                    style={{
+                      background: shareColors[s.id],
+                      height: Math.max(fill, Number(s.spent) > 0 ? 6 : 0),
+                    }}
                   />
                   {s.over && s.used !== null && (
-                    <span className="absolute -top-[17px] left-1/2 grid size-[34px] -translate-x-1/2 place-items-center rounded-full border-[3px] border-sidebar bg-destructive text-[10px] font-semibold text-white">
+                    <span className="absolute -top-[17px] left-1/2 grid h-[34px] min-w-[34px] -translate-x-1/2 place-items-center rounded-full px-1.5 whitespace-nowrap border-[3px] border-sidebar bg-destructive text-[10px] font-semibold text-white">
                       +{s.used - 100}%
                     </span>
                   )}

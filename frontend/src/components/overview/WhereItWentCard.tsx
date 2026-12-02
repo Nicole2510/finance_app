@@ -1,8 +1,7 @@
-import { chartColors } from '../../lib/charts/theme'
+import { chartColors, shareColors as COLOR } from '../../lib/charts/theme'
 import { buckets, spendShares } from '../../lib/overview'
 import type { BudgetLine } from '../../lib/types'
 
-const COLOR = { needs: chartColors.violet, wants: chartColors.ink, savings: chartColors.violetSoft }
 const R = 44
 const RING = 2 * Math.PI * R
 
