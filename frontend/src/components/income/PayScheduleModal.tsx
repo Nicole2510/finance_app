@@ -11,6 +11,7 @@ import DatePicker from '../DatePicker'
 import Modal from '../Modal'
 import { FormActions, FormError } from '../form'
 import ScheduleForm, { type ScheduleValues } from './ScheduleForm'
+import Spinner from '../Spinner'
 
 type Props = {
   source: IncomeSource
@@ -177,7 +178,10 @@ function PayScheduleModal({ source, onClose, onChanged }: Props) {
           {loadError ? (
             <FormError>{loadError}</FormError>
           ) : !schedules ? (
-            <p>Loading...</p>
+            <div className="flex items-center gap-2.5 text-muted-foreground">
+              <Spinner size="small" />
+              <span aria-hidden>Loading your schedules</span>
+            </div>
           ) : schedules.length === 0 ? (
             <p className="mb-4 rounded-[14px] bg-card p-5 text-center text-muted-foreground">
               No pay schedule yet.

@@ -14,6 +14,7 @@ import BudgetPlan from '../components/budgets/BudgetPlan'
 import BudgetBreakdown from '../components/budgets/BudgetBreakdown'
 import PlanFormModal from '../components/budgets/PlanFormModal'
 import { FormError } from '../components/form'
+import { PageSpinner } from '../components/Spinner'
 
 // The chart library only downloads when Budgets is opened
 const SpendingChart = lazy(() => import('../components/budgets/SpendingChart'))
@@ -151,7 +152,7 @@ function Budgets() {
       {current?.error ? (
         <FormError>{current.error}</FormError>
       ) : !lines ? (
-        <p>Loading...</p>
+        <PageSpinner />
       ) : lines.length === 0 ? (
         <p className="rounded-[14px] border border-dashed border-border px-6 py-10 text-center text-muted-foreground">
           No spending categories yet. Add some on the Categories page.
