@@ -175,6 +175,18 @@
       opacity: 0;
     }
   }
+
+  /* A soft light sweeping across a skeleton shape */
+  --animate-sweep: sweep 1.3s ease-in-out infinite;
+
+  @keyframes sweep {
+    from {
+      translate: -100% 0;
+    }
+    to {
+      translate: 100% 0;
+    }
+  }
 }
 
 @theme inline {
