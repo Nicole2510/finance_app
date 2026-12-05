@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { groupTint } from '../lib/groupTints'
 import { FormError } from '../components/form'
+import { PageSpinner } from '../components/Spinner'
 
 type TileId = CategoryGroup | 'SOURCES'
 
@@ -154,7 +155,7 @@ function Categories() {
   }, [apiFetch, sources, scheduleVersion])
 
   if (!categories || !sources) {
-    return loadError ? <FormError>{loadError}</FormError> : <p>Loading...</p>
+    return loadError ? <FormError>{loadError}</FormError> : <PageSpinner />
   }
 
   function itemsFor(tile: TileId): Item[] {

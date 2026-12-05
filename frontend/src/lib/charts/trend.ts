@@ -29,11 +29,22 @@ export function fromFirstSpending<T extends Month>(months: T[]): T[] {
 
 // The Trends spending chart: a smooth line with a soft fill, a month per
 // point, and the highest month marked with a dot, its amount and a dotted
-// line down to the axis
+// line down to the axis. With only one month there's no line to draw, so it
+// shows that month as a dot with a dotted line down; its amount shows on hover.
 export function spendingOverTimeOption(months: Month[]): ChartOption {
   const values = months.map((m) => Number(m.spent))
   const highest = values.length > 0 ? values.indexOf(Math.max(...values)) : -1
   const showHighest = highest !== -1 && values[highest] > 0 && values.length > 1
+  const single = values.length === 1
+  // A dotted line from a month's point down to $0, drawn behind the dots (z)
+  const dropLine = (index: number) => ({
+    z: 1,
+    silent: true,
+    symbol: 'none',
+    label: { show: false },
+    lineStyle: { color: chartColors.violet, type: [3, 4], width: 1 },
+    data: [[{ coord: [index, values[index]] }, { coord: [index, 0] }]],
+  })
 
   return {
     grid: {
@@ -46,8 +57,10 @@ export function spendingOverTimeOption(months: Month[]): ChartOption {
     },
     tooltip: {
       ...tooltip,
-      trigger: 'axis',
-      axisPointer: { type: 'line', lineStyle: { color: chartColors.violetPale } },
+      // One month: only hovering the dot shows its amount
+      trigger: single ? 'item' : 'axis',
+      // The hover line sits behind the dots (z), not across them
+      axisPointer: { type: 'line', z: 0, lineStyle: { color: chartColors.violetPale } },
       valueFormatter: (value: unknown) => formatMoney(String(value)),
     },
     xAxis: {
@@ -70,10 +83,10 @@ export function spendingOverTimeOption(months: Month[]): ChartOption {
         smooth: 0.35,
         data: values,
         symbol: 'circle',
-        symbolSize: 7,
-        showSymbol: false,
+        symbolSize: single ? 12 : 7,
+        showSymbol: single,
         lineStyle: { color: chartColors.violet, width: 2.5 },
-        itemStyle: { color: chartColors.violet, borderColor: '#fff', borderWidth: 2 },
+        itemStyle: { color: chartColors.violet, borderColor: '#fff', borderWidth: single ? 3 : 2 },
         // Fades from soft violet under the line to nothing at the bottom
         areaStyle: {
           color: {
@@ -90,6 +103,7 @@ export function spendingOverTimeOption(months: Month[]): ChartOption {
         },
         markPoint: showHighest
           ? {
+              z: 10, // above the dotted line
               symbol: 'circle',
               symbolSize: 12,
               itemStyle: { color: chartColors.violet, borderColor: '#fff', borderWidth: 3 },
@@ -119,14 +133,10 @@ export function spendingOverTimeOption(months: Month[]): ChartOption {
             }
           : undefined,
         markLine: showHighest
-          ? {
-              silent: true,
-              symbol: 'none',
-              label: { show: false },
-              lineStyle: { color: chartColors.violet, type: [3, 4], width: 1 },
-              data: [[{ coord: [highest, values[highest]] }, { coord: [highest, 0] }]],
-            }
-          : undefined,
+          ? dropLine(highest)
+          : single && values[0] > 0
+            ? dropLine(0)
+            : undefined,
       },
     ],
   }

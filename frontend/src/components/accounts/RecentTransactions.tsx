@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils'
 import type { Transaction } from '../../lib/types'
 import { dayLabel } from '../../lib/dates'
 import { describeTransaction } from '../../lib/transactionDisplay'
+import Spinner from '../Spinner'
 
 // The panel loads at most this many; older ones live on the Transactions page
 export const RECENT_MAX = 50
@@ -16,7 +17,9 @@ function RecentTransactions({ transactions }: { transactions: Transaction[] | nu
   if (!transactions)
     return (
       <Section>
-        <p className="mt-2 text-muted-foreground">Loading...</p>
+        <div className="grid place-items-center py-8">
+          <Spinner size="small" />
+        </div>
       </Section>
     )
   if (transactions.length === 0)

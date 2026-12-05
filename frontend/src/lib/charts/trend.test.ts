@@ -19,8 +19,9 @@ describe('spendingOnly', () => {
 
 type Series = {
   data: number[]
-  markPoint?: { data: { coord: [number, number] }[] }
-  markLine?: unknown
+  showSymbol?: boolean
+  markPoint?: { z?: number; data: { coord: [number, number] }[] }
+  markLine?: { z?: number; data: { coord: [number, number] }[][] }
 }
 type Axis = { data: string[] }
 
@@ -59,6 +60,24 @@ describe('spendingOverTimeOption', () => {
     const [line] = spendingOverTimeOption(months.slice(2)).series as Series[]
     expect(line.markPoint?.data).toEqual([{ coord: [1, 2780.5] }])
     expect(line.markLine).toBeDefined()
+  })
+
+  it('draws the dotted line behind the highest dot', () => {
+    const [line] = spendingOverTimeOption(months.slice(2)).series as Series[]
+    expect(line.markLine!.z!).toBeLessThan(line.markPoint!.z!)
+  })
+
+  it('shows one month as a dot with a dotted line down to $0, amount on hover', () => {
+    const option = spendingOverTimeOption(months.slice(2, 3))
+    const [single] = option.series as Series[]
+    expect(single.showSymbol).toBe(true)
+    expect(single.markLine?.data).toEqual([[{ coord: [0, 1680] }, { coord: [0, 0] }]])
+    expect((option.tooltip as { trigger: string }).trigger).toBe('item')
+  })
+
+  it('draws no dotted line for a single month with nothing spent', () => {
+    const [empty] = spendingOverTimeOption(months.slice(0, 1)).series as Series[]
+    expect(empty.markLine).toBeUndefined()
   })
 
   it('marks nothing with one month or no spending', () => {

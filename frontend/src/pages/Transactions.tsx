@@ -20,6 +20,7 @@ import TransactionFormModal, {
 } from '../components/transactions/TransactionFormModal'
 import { Button } from '@/components/ui/button'
 import { FormError } from '../components/form'
+import { PageSpinner } from '../components/Spinner'
 
 // The importer and its file readers only download the first time Import is used
 const ImportModal = lazy(() => import('../components/import/ImportModal'))
@@ -247,7 +248,7 @@ function Transactions() {
       {current?.error ? (
         <FormError>{current.error}</FormError>
       ) : !transactions ? (
-        <p>Loading...</p>
+        <PageSpinner />
       ) : (
         <>
           <div className="shrink-0">

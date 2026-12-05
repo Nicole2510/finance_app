@@ -4,6 +4,7 @@ import { LogOut, Trash2, UserCog } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import PageHeader from '../components/PageHeader'
 import DeleteAccountModal from '../components/DeleteAccountModal'
+import { PageSpinner } from '../components/Spinner'
 
 // A white card with a title and a short line under it
 function Card({
@@ -43,7 +44,7 @@ function Settings() {
   const { openUserProfile, signOut } = useClerk()
   const [deleting, setDeleting] = useState(false)
 
-  if (!user) return <p>Loading...</p>
+  if (!user) return <PageSpinner />
 
   const email = user.primaryEmailAddress?.emailAddress ?? '—'
   const initial = (user.fullName || email).charAt(0).toUpperCase()

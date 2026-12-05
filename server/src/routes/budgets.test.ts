@@ -354,6 +354,65 @@ describe("spending history", () => {
   });
 });
 
+describe("spending history per category", () => {
+  type CategoryLine = { id: string; name: string; group: string; spent: string[] };
+
+  it("gives each category one amount per month, in the same order as months", async () => {
+    const { account, groceries, rent } = await setUp(alice);
+    await spend(alice, account.id, rent, "1000.00", "2026-10-01");
+    await spend(alice, account.id, rent, "1000.00", "2026-11-01");
+    await spend(alice, account.id, groceries, "0.10", "2026-11-03");
+    await spend(alice, account.id, groceries, "0.20", "2026-11-04");
+    await spend(alice, account.id, groceries, "45.50", "2026-09-12");
+
+    const { body } = await alice.get("/api/budgets/2026-11/history?months=3");
+
+    expect(body.months.map((m: { month: string }) => m.month)).toEqual([
+      "2026-09",
+      "2026-10",
+      "2026-11",
+    ]);
+    const lines = body.categories as CategoryLine[];
+    expect(lines.find((c) => c.id === rent)).toMatchObject({
+      name: "Rent",
+      group: "NEEDS",
+      spent: ["0.00", "1000.00", "1000.00"],
+    });
+    // Two November purchases added exactly
+    expect(lines.find((c) => c.id === groceries)?.spent).toEqual(["45.50", "0.00", "0.30"]);
+    // Each line also says how to show the category
+    expect(lines[0]).toHaveProperty("emoji");
+  });
+
+  it("lists only categories with spending, biggest total first", async () => {
+    const { account, groceries, rent, salary } = await setUp(alice);
+    await spend(alice, account.id, groceries, "300.00", "2026-11-02");
+    await spend(alice, account.id, rent, "1000.00", "2026-11-01");
+    await spend(alice, account.id, salary, "4000.00", "2026-11-15", "INCOME");
+
+    const { body } = await alice.get("/api/budgets/2026-11/history");
+
+    expect((body.categories as CategoryLine[]).map((c) => c.id)).toEqual([rent, groceries]);
+  });
+
+  it("leaves out other users' categories and spending", async () => {
+    const { account, rent } = await setUp(alice);
+    const bobs = await setUp(bob);
+    await spend(alice, account.id, rent, "1000.00", "2026-11-01");
+    await spend(bob, bobs.account.id, bobs.groceries, "70.00", "2026-11-05");
+
+    const { body } = await alice.get("/api/budgets/2026-11/history");
+
+    expect((body.categories as CategoryLine[]).map((c) => c.id)).toEqual([rent]);
+  });
+
+  it("is an empty list when nothing was spent", async () => {
+    await setUp(alice);
+    const { body } = await alice.get("/api/budgets/2026-11/history");
+    expect(body.categories).toEqual([]);
+  });
+});
+
 describe("income for the month", () => {
   // An income source with one pay schedule
   async function paidBy(user: ReturnType<typeof as>, name: string, schedule: object) {

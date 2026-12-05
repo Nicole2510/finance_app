@@ -15,6 +15,7 @@ import { RECENT_MAX } from '../components/accounts/RecentTransactions'
 import type { TypeFilter } from '../components/accounts/AccountFilters'
 import { Button } from '@/components/ui/button'
 import { FormError } from '../components/form'
+import { PageSpinner } from '../components/Spinner'
 
 const TYPE_ORDER = Object.keys(accountTypes) as AccountType[]
 
@@ -165,7 +166,7 @@ function Accounts() {
       {loadError ? (
         <FormError>{loadError}</FormError>
       ) : !accounts ? (
-        <p>Loading...</p>
+        <PageSpinner />
       ) : all.length === 0 ? (
         <p className={emptyBox}>No accounts yet. Add your first one to start tracking.</p>
       ) : (

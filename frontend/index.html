@@ -5,8 +5,83 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Nayad</title>
+    <!-- The splash screen's styles live here, not in index.css, so it shows
+         the moment the page opens, before the app's code has downloaded -->
+    <style>
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        place-items: center;
+        background: #f4f3f8;
+        transition: opacity 0.35s ease;
+      }
+      #splash.gone {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #splash svg {
+        width: 76px;
+        height: 76px;
+        filter: drop-shadow(0 10px 24px rgba(109, 63, 208, 0.22));
+      }
+      /* While the app loads, the water rises: slowly at first, then faster,
+         stopping three-quarters full. Its wave keeps sliding sideways. */
+      #splash .level {
+        transform: translateY(72px);
+        animation: splash-fill 2.2s ease-in forwards;
+      }
+      #splash .wave {
+        animation: splash-wave 1.6s linear infinite;
+      }
+      @keyframes splash-fill {
+        to {
+          transform: translateY(22px);
+        }
+      }
+      /* Once the app is ready, it fills to the top quickly (SplashGate) */
+      #splash.done .level {
+        animation: none;
+        transform: translateY(-8px);
+        transition: transform 0.35s cubic-bezier(0.5, 0, 1, 1);
+      }
+      @keyframes splash-wave {
+        to {
+          transform: translateX(-76px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash .wave {
+          animation: none;
+        }
+        #splash .level {
+          animation-duration: 4s;
+        }
+        #splash.done .level {
+          transition-duration: 0.2s;
+        }
+      }
+    </style>
   </head>
   <body>
+    <!-- Nayad's logo filling with violet water while the app gets ready.
+         The app fades it away once it knows who's signed in (SplashGate). -->
+    <div id="splash" role="status" aria-label="Loading Nayad">
+      <svg viewBox="0 0 76 76" aria-hidden="true">
+        <defs>
+          <clipPath id="splash-tile"><rect width="76" height="76" rx="21" /></clipPath>
+        </defs>
+        <g clip-path="url(#splash-tile)">
+          <rect width="76" height="76" fill="#e6e0f6" />
+          <!-- A wavy top edge, twice the tile's width so it can slide -->
+          <g class="level">
+            <path class="wave" fill="#6d3fd0" d="M0 6 Q19 0 38 6 T76 6 T114 6 T152 6 V90 H0 Z" />
+          </g>
+        </g>
+        <circle cx="38" cy="38" r="12" fill="#fff" />
+      </svg>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

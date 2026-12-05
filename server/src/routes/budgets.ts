@@ -140,7 +140,10 @@ budgetsRouter.get("/:month/history", async (req, res) => {
   const userId = req.user!.id;
 
   const [categories, perMonth] = await Promise.all([
-    prisma.category.findMany({ where: { userId }, select: { id: true, group: true } }),
+    prisma.category.findMany({
+      where: { userId },
+      select: { id: true, name: true, emoji: true, group: true },
+    }),
     Promise.all(
       lastMonths(month, monthsCount).map(async (m) => ({
         month: m,
@@ -178,7 +181,24 @@ budgetsRouter.get("/:month/history", async (req, res) => {
     };
   });
 
-  res.json({ months });
+  // Each category's spending as a line: one amount per month, in the same
+  // order as `months` ("0.00" for a month with nothing spent in it)
+  const lines = categories.map((c) => ({
+    id: c.id,
+    name: c.name,
+    emoji: c.emoji,
+    group: c.group,
+    spent: perMonth.map(({ rows }) => {
+      const row = rows.find((r) => r.categoryId === c.id);
+      return row ? row._sum.amount!.toFixed(2) : "0.00";
+    }),
+  }));
+
+  // Only categories that had spending, biggest total first
+  const total = (line: { spent: string[] }) => Number(sumMoney(line.spent));
+  const withSpending = lines.filter((line) => total(line) > 0).sort((a, b) => total(b) - total(a));
+
+  res.json({ months, categories: withSpending });
 });
 
 // ---------- Budget plan: the 50/30/20 split of expected income ----------
