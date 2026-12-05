@@ -7,7 +7,8 @@ import { authButton, authButtonPrimary, authHeading, authSubtext } from '../lib/
 function Home() {
   const { isLoaded, isSignedIn } = useAuth()
 
-  if (!isLoaded) return <p>Loading...</p>
+  // The splash screen covers the page until sign-in has loaded
+  if (!isLoaded) return null
   if (isSignedIn) return <Navigate to="/dashboard" replace />
 
   return (
