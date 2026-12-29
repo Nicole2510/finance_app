@@ -7,6 +7,8 @@ import type { HistoryCategory } from '../lib/charts/categories'
 import MonthSwitcher from '../components/transactions/MonthSwitcher'
 import OverviewHeader from '../components/overview/OverviewHeader'
 import OverviewTabs from '../components/overview/OverviewTabs'
+import LoadingCard from '../components/overview/LoadingCard'
+import MonthShade from '../components/overview/MonthShade'
 import { FormError } from '../components/form'
 
 // The chart library only downloads when a chart is on screen
@@ -15,8 +17,9 @@ const CategoryTrendsCard = lazy(() => import('../components/trends/CategoryTrend
 
 type History = { months: HistoryMonth[]; categories: HistoryCategory[] }
 
-// A card-shaped space while the chart loads, so the page doesn't jump
-const chartPlaceholder = <div className="min-h-[400px] rounded-[22px] bg-card" />
+// Each card's outline while its data or chart code loads
+const spendingLoading = <LoadingCard title="Spending over time" shape="trend" />
+const categoriesLoading = <LoadingCard title="Category trends" shape="lines" />
 
 // The Trends tab: how your money changes over the months up to the one chosen
 function Trends() {
@@ -26,7 +29,8 @@ function Trends() {
   const month = params.get('month') ?? currentMonth()
 
   // The 12 months up to the chosen one. Stored with the month it's for, so a
-  // slow answer can't show on the wrong month.
+  // slow answer can't show on the wrong month, and so it can stay up while
+  // the next month loads.
   const [result, setResult] = useState<{
     month: string
     data?: History
@@ -41,9 +45,11 @@ function Trends() {
       stale = true
     }
   }, [apiFetch, month])
-  const current = result?.month === month ? result : null
+  // What's on screen: the chosen month, or the previous one while it loads
+  const data = result?.data
+  const refreshing = result?.month !== month
+  const error = result?.month === month ? result.error : undefined
   // Needs, wants and debt per month, worked out once per answer from the server
-  const data = current?.data
   const spending = useMemo(() => (data ? spendingOnly(data.months) : null), [data])
   const monthKeys = useMemo(() => data?.months.map((m) => m.month) ?? [], [data])
 
@@ -59,15 +65,28 @@ function Trends() {
           </div>
         </div>
 
-        {current?.error ? (
-          <FormError>{current.error}</FormError>
-        ) : !spending || !data ? (
-          chartPlaceholder
+        {error ? (
+          <FormError>{error}</FormError>
         ) : (
-          <Suspense fallback={chartPlaceholder}>
-            <SpendingOverTimeCard months={spending} />
-            <CategoryTrendsCard months={monthKeys} categories={data.categories} />
-          </Suspense>
+          <div aria-busy={refreshing} className="relative flex flex-col gap-[18px]">
+            {spending && data ? (
+              <>
+                <Suspense fallback={spendingLoading}>
+                  <SpendingOverTimeCard months={spending} />
+                </Suspense>
+                <Suspense fallback={categoriesLoading}>
+                  <CategoryTrendsCard months={monthKeys} categories={data.categories} />
+                </Suspense>
+              </>
+            ) : (
+              <>
+                {spendingLoading}
+                {categoriesLoading}
+              </>
+            )}
+            {/* Only when switching months: on first load the skeleton cards show it */}
+            {refreshing && data && <MonthShade />}
+          </div>
         )}
       </div>
     </div>
