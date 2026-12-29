@@ -2,7 +2,15 @@ import { cn } from '@/lib/utils'
 import Skeleton from '../Skeleton'
 
 // The rough shape of each card's content, drawn in grey while it loads
-export type CardShape = 'accounts' | 'plan' | 'ring' | 'income' | 'list' | 'donut'
+export type CardShape =
+  | 'accounts'
+  | 'plan'
+  | 'ring'
+  | 'income'
+  | 'list'
+  | 'donut'
+  | 'trend' // a big figure above a chart (Spending over time)
+  | 'lines' // a legend row above a chart (Category trends)
 
 type Props = {
   title: string // the card's real title, so the page looks the same while loading
@@ -24,6 +32,22 @@ function BarRows({ count, track }: { count: number; track: string }) {
   ))
 }
 
+// An empty chart: faint grid lines with a soft grey band along the bottom
+function EmptyChart() {
+  return (
+    <div className="relative h-[300px]">
+      {[0, 1, 2, 3].map((i) => (
+        <span
+          key={i}
+          className="absolute inset-x-0 h-px bg-[#ece9f3]"
+          style={{ top: `${8 + i * 28}%` }}
+        />
+      ))}
+      <Skeleton className="absolute inset-x-0 bottom-[12%] h-1/4 rounded-xl opacity-60" />
+    </div>
+  )
+}
+
 function Shape({ shape }: { shape: CardShape }) {
   switch (shape) {
     case 'accounts':
@@ -39,6 +63,24 @@ function Shape({ shape }: { shape: CardShape }) {
     case 'donut':
       return (
         <span className="mx-auto block size-[130px] rounded-full border-[20px] border-[#ebe8f2]" />
+      )
+    case 'trend':
+      return (
+        <>
+          <Skeleton className="h-7 w-1/4" />
+          <EmptyChart />
+        </>
+      )
+    case 'lines':
+      return (
+        <>
+          <div className="flex flex-wrap gap-4">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-3 w-16" />
+          </div>
+          <EmptyChart />
+        </>
       )
     case 'income':
       return (
