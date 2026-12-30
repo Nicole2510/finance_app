@@ -25,10 +25,11 @@ export const createSchema = z.strictObject({
   accountId: z.uuid(),
   categoryId: z.uuid(),
   incomeSourceId: z.uuid().nullish(),
+  debtId: z.uuid().nullish(), // the debt this repays (or, for a new loan, the money arriving)
   notes: z.string().trim().max(200, "notes must be at most 200 characters").nullish(),
 });
 
-// Edits: any of the same fields; incomeSourceId: null removes the source
+// Edits: any of the same fields; incomeSourceId or debtId: null removes it
 const updateSchema = createSchema.partial();
 
 const listSchema = z
@@ -42,6 +43,7 @@ const listSchema = z
     month: monthSchema.optional(),
     accountId: z.uuid().optional(),
     categoryId: z.uuid().optional(),
+    debtId: z.uuid().optional(),
     // A date range (both days included), across months. Used instead of month.
     from: dateSchema.optional(),
     to: dateSchema.optional(),
@@ -53,6 +55,7 @@ const related = {
   account: { select: { id: true, name: true } },
   category: { select: { id: true, name: true, emoji: true, group: true } },
   incomeSource: { select: { id: true, name: true } },
+  debt: { select: { id: true, name: true, direction: true } },
 } satisfies Prisma.TransactionInclude;
 
 type TransactionWithRelated = Prisma.TransactionGetPayload<{ include: typeof related }>;
@@ -68,6 +71,7 @@ function toJson(t: TransactionWithRelated) {
     account: t.account,
     category: t.category,
     incomeSource: t.incomeSource,
+    debt: t.debt,
   };
 }
 
@@ -132,6 +136,15 @@ async function assertValidReferences(userId: string, data: References, kept?: Ke
   if (problem) throw new HttpError(400, problem);
 }
 
+// A transaction can only be linked to one of this user's debts, and not an
+// archived one (unless it was already linked to it, so old ones stay editable)
+async function assertValidDebt(userId: string, debtId: string, keptDebtId?: string | null) {
+  const debt = await prisma.debt.findFirst({ where: { id: debtId, userId } });
+  if (!debt || (debt.archivedAt && debt.id !== keptDebtId)) {
+    throw new HttpError(400, "Choose an active debt");
+  }
+}
+
 // Marks accounts as updated now. Called alongside every change to their
 // transactions, so an account's "updated" time reflects its latest activity.
 export function touchAccounts(userId: string, accountIds: string[]) {
@@ -143,7 +156,10 @@ export function touchAccounts(userId: string, accountIds: string[]) {
 
 // GET /api/transactions?month=2026-10&accountId=...&categoryId=...
 transactionsRouter.get("/", async (req, res) => {
-  const { month, accountId, categoryId, limit, from, to } = parseBody(listSchema, req.query);
+  const { month, accountId, categoryId, debtId, limit, from, to } = parseBody(
+    listSchema,
+    req.query,
+  );
   // "YYYY-MM-DD" strings compare like dates, and the column holds days only
   const range =
     from || to
@@ -158,6 +174,7 @@ transactionsRouter.get("/", async (req, res) => {
       ...(range ? { date: range } : {}),
       ...(accountId ? { accountId } : {}),
       ...(categoryId ? { categoryId } : {}),
+      ...(debtId ? { debtId } : {}),
     },
     include: related,
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
@@ -171,6 +188,7 @@ transactionsRouter.post("/", async (req, res) => {
   const userId = req.user!.id;
   const data = parseBody(createSchema, req.body);
   await assertValidReferences(userId, data);
+  if (data.debtId) await assertValidDebt(userId, data.debtId);
 
   // Both happen or neither does
   const [transaction] = await prisma.$transaction([
@@ -242,6 +260,7 @@ transactionsRouter.patch("/:id", async (req, res) => {
     },
     existing,
   );
+  if (changes.debtId) await assertValidDebt(userId, changes.debtId, existing.debtId);
 
   // Moving it to another account counts as activity on both
   const [transaction] = await prisma.$transaction([

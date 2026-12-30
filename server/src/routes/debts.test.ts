@@ -290,3 +290,165 @@ describe("privacy", () => {
     expect((await request(app).get("/api/debts")).status).toBe(401);
   });
 });
+
+describe("recording repayments", () => {
+  // A signed-in user's account and categories, ready to add transactions
+  async function setUp(user = alice) {
+    const { body: account } = await user.post("/api/accounts", {
+      name: "Chequing",
+      type: "CHEQUING",
+      openingBalance: "1000",
+      openingDate: "2026-01-01",
+    });
+    const { body: categories } = await user.get("/api/categories");
+    const find = (name: string) => categories.find((c: { name: string }) => c.name === name).id;
+    return { account, debtPayments: find("Debt Payments"), salary: find("Salary") };
+  }
+
+  const repayment = (accountId: string, categoryId: string, debtId: string | null) => ({
+    type: "EXPENSE",
+    amount: "310",
+    date: "2026-02-15",
+    accountId,
+    categoryId,
+    debtId,
+  });
+
+  it("links a transaction to a debt and lowers what's left", async () => {
+    const { account, debtPayments } = await setUp();
+    const { id } = await createDebt();
+
+    const res = await alice.post("/api/transactions", repayment(account.id, debtPayments, id));
+
+    expect(res.status).toBe(201);
+    expect(res.body.debt).toEqual({ id, name: "Car loan", direction: "OWED_BY_ME" });
+    expect((await find(id)).left).toBe("14690.00");
+  });
+
+  it("still takes the money out of the account", async () => {
+    const { account, debtPayments } = await setUp();
+    const { id } = await createDebt();
+
+    await alice.post("/api/transactions", repayment(account.id, debtPayments, id));
+
+    const accounts = (await alice.get("/api/accounts")).body;
+    expect(accounts[0].currentBalance).toBe("690.00");
+  });
+
+  it("leaves ordinary transactions unlinked", async () => {
+    const { account, debtPayments } = await setUp();
+    const { debtId: _, ...plain } = repayment(account.id, debtPayments, null);
+
+    const res = await alice.post("/api/transactions", plain);
+
+    expect(res.status).toBe(201);
+    expect(res.body.debt).toBeNull();
+  });
+
+  it("lists one debt's repayments", async () => {
+    const { account, debtPayments } = await setUp();
+    const car = await createDebt();
+    const student = await createDebt({ ...loan, name: "Student loan" });
+    await alice.post("/api/transactions", repayment(account.id, debtPayments, car.id));
+    await alice.post("/api/transactions", repayment(account.id, debtPayments, student.id));
+    await alice.post("/api/transactions", repayment(account.id, debtPayments, null));
+
+    const res = await alice.get(`/api/transactions?debtId=${car.id}`);
+
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0].debt.id).toBe(car.id);
+  });
+
+  it("can link, move and unlink a transaction by editing it", async () => {
+    const { account, debtPayments } = await setUp();
+    const car = await createDebt();
+    const student = await createDebt({ ...loan, name: "Student loan", startAmount: "6000" });
+    const { body: t } = await alice.post(
+      "/api/transactions",
+      repayment(account.id, debtPayments, null),
+    );
+
+    await alice.patch(`/api/transactions/${t.id}`, { debtId: car.id });
+    expect((await find(car.id)).left).toBe("14690.00");
+
+    await alice.patch(`/api/transactions/${t.id}`, { debtId: student.id });
+    expect((await find(car.id)).left).toBe("15000.00");
+    expect((await find(student.id)).left).toBe("5690.00");
+
+    await alice.patch(`/api/transactions/${t.id}`, { debtId: null });
+    expect((await find(student.id)).left).toBe("6000.00");
+  });
+
+  it("frees up what's left when a repayment is deleted", async () => {
+    const { account, debtPayments } = await setUp();
+    const { id } = await createDebt();
+    const { body: t } = await alice.post(
+      "/api/transactions",
+      repayment(account.id, debtPayments, id),
+    );
+
+    await alice.delete(`/api/transactions/${t.id}`);
+
+    expect((await find(id)).left).toBe("15000.00");
+  });
+
+  it("can link the loan money arriving as income, without counting it as repaid", async () => {
+    const { account, salary } = await setUp();
+    const { id } = await createDebt();
+
+    const res = await alice.post("/api/transactions", {
+      ...repayment(account.id, salary, id),
+      type: "INCOME",
+      amount: "15000",
+    });
+
+    expect(res.status).toBe(201);
+    expect((await find(id)).left).toBe("15000.00");
+  });
+
+  it("won't link to someone else's debt", async () => {
+    const { account, debtPayments } = await setUp();
+    const { id } = await createDebt(loan, bob);
+
+    const res = await alice.post("/api/transactions", repayment(account.id, debtPayments, id));
+
+    expect(res.status).toBe(400);
+    expect((await find(id, bob)).left).toBe("15000.00");
+  });
+
+  it("won't link to an archived debt", async () => {
+    const { account, debtPayments } = await setUp();
+    const { id } = await createDebt();
+    await alice.patch(`/api/debts/${id}`, { archived: true });
+
+    const res = await alice.post("/api/transactions", repayment(account.id, debtPayments, id));
+
+    expect(res.status).toBe(400);
+  });
+
+  it("keeps old repayments editable after their debt is archived", async () => {
+    const { account, debtPayments } = await setUp();
+    const { id } = await createDebt();
+    const { body: t } = await alice.post(
+      "/api/transactions",
+      repayment(account.id, debtPayments, id),
+    );
+    await alice.patch(`/api/debts/${id}`, { archived: true });
+
+    const res = await alice.patch(`/api/transactions/${t.id}`, { debtId: id, amount: "300" });
+
+    expect(res.status).toBe(200);
+    expect((await find(id)).left).toBe("14700.00");
+  });
+
+  it("rejects a debt id that isn't an id", async () => {
+    const { account, debtPayments } = await setUp();
+
+    const res = await alice.post(
+      "/api/transactions",
+      repayment(account.id, debtPayments, "not-an-id"),
+    );
+
+    expect(res.status).toBe(400);
+  });
+});

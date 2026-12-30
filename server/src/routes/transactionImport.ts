@@ -13,6 +13,9 @@ importRouter.use(requireUser);
 
 const MAX_ROWS = 2000;
 
+// Imported rows can't be linked to debts (link them afterwards by editing)
+const rowSchema = createSchema.omit({ debtId: true });
+
 const importSchema = z.strictObject({
   // preview: report on every row, save nothing. import: save every row or none.
   mode: z.enum(["preview", "import"]),
@@ -45,10 +48,10 @@ importRouter.post("/", async (req, res) => {
   const sourceById = byId(sources);
 
   const results: RowResult[] = [];
-  const valid: { index: number; data: z.infer<typeof createSchema> }[] = [];
+  const valid: { index: number; data: z.infer<typeof rowSchema> }[] = [];
 
   rows.forEach((row, index) => {
-    const parsed = createSchema.safeParse(row);
+    const parsed = rowSchema.safeParse(row);
     if (!parsed.success) {
       results.push({ index, status: "problem", message: parsed.error.issues[0]?.message });
       return;
