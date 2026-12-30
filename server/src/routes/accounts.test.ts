@@ -250,6 +250,58 @@ describe("editing accounts", () => {
   });
 });
 
+describe("credit limits", () => {
+  const card = { ...valid, name: "Visa", type: "CREDIT_CARD", openingBalance: "-790" };
+
+  it("has no limit unless one is given", async () => {
+    const res = await alice.post("/api/accounts", card);
+
+    expect(res.body.creditLimit).toBeNull();
+  });
+
+  it("stores a credit card's limit", async () => {
+    const res = await alice.post("/api/accounts", { ...card, creditLimit: "3000" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.creditLimit).toBe("3000.00");
+  });
+
+  it("can add, change and clear a card's limit", async () => {
+    const { id } = (await alice.post("/api/accounts", card)).body;
+
+    expect(
+      (await alice.patch(`/api/accounts/${id}`, { creditLimit: "3000" })).body.creditLimit,
+    ).toBe("3000.00");
+    expect(
+      (await alice.patch(`/api/accounts/${id}`, { creditLimit: null })).body.creditLimit,
+    ).toBeNull();
+  });
+
+  it.each([["0"], ["-100"], ["abc"]])("rejects a limit of %s", async (limit) => {
+    const res = await alice.post("/api/accounts", { ...card, creditLimit: limit });
+
+    expect(res.status).toBe(400);
+  });
+
+  it("only lets credit cards have a limit", async () => {
+    const created = await alice.post("/api/accounts", { ...valid, creditLimit: "3000" });
+    expect(created.status).toBe(400);
+
+    const { id } = (await alice.post("/api/accounts", valid)).body;
+    const edited = await alice.patch(`/api/accounts/${id}`, { creditLimit: "3000" });
+    expect(edited.status).toBe(400);
+  });
+
+  it("drops the limit when a card becomes another type", async () => {
+    const { id } = (await alice.post("/api/accounts", { ...card, creditLimit: "3000" })).body;
+
+    const res = await alice.patch(`/api/accounts/${id}`, { type: "CHEQUING" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.creditLimit).toBeNull();
+  });
+});
+
 describe("deleting accounts", () => {
   it("deletes an account with no transactions", async () => {
     const { body: account } = await alice.post("/api/accounts", valid);

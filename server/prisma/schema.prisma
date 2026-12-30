@@ -25,6 +25,7 @@ model User {
   budgets       Budget[] //user can have a budget per category per month
   budgetPlans   BudgetPlan[] //50/30/20 split, from a month on
   paySchedules  PaySchedule[] //when and how much each income source pays
+  debts         Debt[] //money owed to or by someone
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -56,6 +57,10 @@ model Transaction {
   incomeSource   IncomeSource? @relation(fields: [incomeSourceId], references: [id], onDelete: NoAction)
   incomeSourceId String?
 
+  // The debt this transaction repays or adds to (optional)
+  debt   Debt?   @relation(fields: [debtId], references: [id], onDelete: NoAction)
+  debtId String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -63,6 +68,7 @@ model Transaction {
   @@index([accountId])
   @@index([categoryId])
   @@index([incomeSourceId])
+  @@index([debtId])
 }
 
 // Bank Account
@@ -76,6 +82,8 @@ model Account {
   openingBalance Decimal       @default(0) @db.Decimal(12, 2)
   // The day the opening balance was true; transactions count from this date
   openingDate    DateTime      @db.Date
+  // Credit cards only: the most you can owe (optional)
+  creditLimit    Decimal?      @db.Decimal(12, 2)
   archivedAt     DateTime?
   transactions   Transaction[]
 
@@ -222,4 +230,34 @@ model PaySchedule {
   updatedAt DateTime @updatedAt
 
   @@unique([incomeSourceId, startsOn]) // one schedule per start date per source
+}
+
+// Whether you owe the money or someone owes you
+enum DebtDirection {
+  OWED_BY_ME
+  OWED_TO_ME
+}
+
+// A loan or money owed to or by a person. Credit cards are accounts, not debts.
+// What's left is the starting amount minus linked repayments, so it can't drift
+model Debt {
+  id           String        @id @default(uuid())
+  direction    DebtDirection
+  name         String
+  counterparty String? // who it's with, e.g. a bank or a person
+  startAmount  Decimal       @db.Decimal(12, 2) // always positive
+  startDate    DateTime      @db.Date
+  interestRate Decimal?      @db.Decimal(5, 2) // yearly %, e.g. 6.90
+  minPayment   Decimal?      @db.Decimal(12, 2)
+  dueDay       Int? // day of the month a payment is due, 1-31
+  archivedAt   DateTime?
+  transactions Transaction[]
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }

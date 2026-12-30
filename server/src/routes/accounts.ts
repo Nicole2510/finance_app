@@ -6,7 +6,13 @@ import { requireUser } from "../middleware/requireUser.js";
 import { getBalances } from "../lib/balances.js";
 import { adjustmentAmount } from "../lib/reconcile.js";
 import { HttpError } from "../lib/httpError.js";
-import { dateSchema, moneySchema, nameSchema, parseBody } from "../lib/validation.js";
+import {
+  dateSchema,
+  moneySchema,
+  nameSchema,
+  parseBody,
+  positiveMoneySchema,
+} from "../lib/validation.js";
 
 export const accountsRouter = Router();
 accountsRouter.use(requireUser);
@@ -16,7 +22,15 @@ const createSchema = z.strictObject({
   type: z.enum(AccountType),
   openingBalance: moneySchema,
   openingDate: dateSchema,
+  creditLimit: positiveMoneySchema.nullish(), // credit cards only
 });
+
+// Only credit cards have a limit
+function checkCreditLimit(type: AccountType, creditLimit: string | null | undefined) {
+  if (creditLimit != null && type !== "CREDIT_CARD") {
+    throw new HttpError(400, "Only credit cards can have a credit limit");
+  }
+}
 
 // Edits: any subset of the create fields, plus archive/restore
 const updateSchema = createSchema.partial().extend({ archived: z.boolean().optional() });
@@ -30,6 +44,7 @@ function toJson(account: Account, balance: Prisma.Decimal | undefined) {
     openingBalance: account.openingBalance.toFixed(2),
     openingDate: account.openingDate.toISOString().slice(0, 10),
     currentBalance: (balance ?? account.openingBalance).toFixed(2),
+    creditLimit: account.creditLimit?.toFixed(2) ?? null,
     archivedAt: account.archivedAt,
     updatedAt: account.updatedAt,
   };
@@ -61,6 +76,7 @@ accountsRouter.get("/", async (req, res) => {
 
 accountsRouter.post("/", async (req, res) => {
   const data = parseBody(createSchema, req.body);
+  checkCreditLimit(data.type, data.creditLimit);
 
   const account = await prisma.account.create({
     data: { ...data, openingDate: new Date(data.openingDate), userId: req.user!.id },
@@ -72,6 +88,12 @@ accountsRouter.patch("/:id", async (req, res) => {
   const userId = req.user!.id;
   const account = await findOwned(userId, req.params.id);
   const { archived, openingDate, ...changes } = parseBody(updateSchema, req.body);
+
+  // Checked against the type the account will have after this edit. A card
+  // changed to another type loses its limit.
+  const type = changes.type ?? account.type;
+  checkCreditLimit(type, changes.creditLimit);
+  if (type !== "CREDIT_CARD") changes.creditLimit = null;
 
   // Moving the opening date later would silently stop transactions between
   // the old and new dates counting toward the balance, so block that. (Ones
