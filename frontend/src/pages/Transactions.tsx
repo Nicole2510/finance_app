@@ -5,7 +5,7 @@ import { useApiFetch } from '../lib/api'
 import { useToast } from '../lib/toast'
 import { currentMonth, dayLabel, formatDate, monthLabel, today } from '../lib/dates'
 import { formatMoney, sumAmounts } from '../lib/money'
-import { describeTransaction } from '../lib/transactionDisplay'
+import { describeTransaction, signedAmount } from '../lib/transactionDisplay'
 import { NO_FILTERS, type Filters } from '../lib/transactionFilters'
 import type { Account, Category, Debt, IncomeSource, Transaction } from '../lib/types'
 import DeleteModal from '../components/DeleteModal'
@@ -112,7 +112,10 @@ function Transactions() {
   const visible = (transactions ?? []).filter(
     (t) =>
       (filters.type === 'ALL' || t.type === filters.type) &&
-      (filters.accountId === 'ALL' || t.account.id === filters.accountId) &&
+      // An account's transactions include transfers into it
+      (filters.accountId === 'ALL' ||
+        t.account.id === filters.accountId ||
+        t.toAccount?.id === filters.accountId) &&
       [describeTransaction(t).name, t.notes, t.account.name, t.incomeSource?.name].some((text) =>
         text?.toLowerCase().includes(query),
       ),
@@ -129,10 +132,7 @@ function Transactions() {
     selection.query === listQuery ? [...selection.ids].filter((id) => visibleIds.has(id)) : [],
   )
   const checked = visible.filter((t) => checkedIds.has(t.id))
-  // Money in adds, spending subtracts; adjustments carry their own sign
-  const checkedTotal = sumAmounts(
-    checked.map((t) => (t.type === 'EXPENSE' || t.type === 'LEND_OUT' ? `-${t.amount}` : t.amount)),
-  )
+  const checkedTotal = sumAmounts(checked.map(signedAmount))
 
   function check(id: string) {
     const ids = new Set(checkedIds)
@@ -300,7 +300,7 @@ function Transactions() {
                 onSelect={(t) =>
                   // Adjustments and lending can't be edited here, so they go straight
                   // to Delete (lending is changed from the Debts page)
-                  t.type === 'INCOME' || t.type === 'EXPENSE'
+                  t.type === 'INCOME' || t.type === 'EXPENSE' || t.type === 'TRANSFER'
                     ? setForm({ transaction: t })
                     : setDeleting(t)
                 }

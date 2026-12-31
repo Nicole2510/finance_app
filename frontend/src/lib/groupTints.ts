@@ -10,4 +10,5 @@ export const groupTint: Record<string, string> = {
   sources: 'bg-[#ebe8e3]',
   adjustment: 'bg-border',
   lending: 'bg-[#e9e4f5]',
+  transfer: 'bg-[#e6e4f6]',
 }

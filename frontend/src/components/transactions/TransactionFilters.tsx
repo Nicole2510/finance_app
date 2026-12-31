@@ -19,6 +19,7 @@ const TYPES: { value: Filters['type']; label: string }[] = [
   { value: 'ALL', label: 'All types' },
   { value: 'INCOME', label: 'Income' },
   { value: 'EXPENSE', label: 'Expense' },
+  { value: 'TRANSFER', label: 'Transfer' },
 ]
 
 // Search, type and account filters above the table; the page owns the values

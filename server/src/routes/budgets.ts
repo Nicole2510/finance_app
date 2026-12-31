@@ -77,14 +77,29 @@ async function incomeFor(userId: string, month: string) {
   };
 }
 
+// Money moved into savings and investment accounts in a month. Not spending,
+// but it counts toward the savings part of the 50/30/20 plan.
+async function savedFor(userId: string, month: string) {
+  const total = (type: "SAVINGS" | "INVESTMENT") =>
+    prisma.transaction
+      .aggregate({
+        where: { userId, type: "TRANSFER", date: monthRange(month), toAccount: { type } },
+        _sum: { amount: true },
+      })
+      .then((r) => r._sum.amount?.toFixed(2) ?? "0.00");
+  const [savings, investments] = await Promise.all([total("SAVINGS"), total("INVESTMENT")]);
+  return { savings, investments };
+}
+
 // Every spending category for a month, with its budget (or null) and what was
 // spent. Archived categories only appear if they have a budget or spending.
-// Also the month's expected and received income.
+// Also the month's expected and received income, and what was moved into
+// savings and investment accounts.
 budgetsRouter.get("/:month", async (req, res) => {
   const month = monthParam(req.params.month);
   const userId = req.user!.id;
 
-  const [categories, budgets, spending, income] = await Promise.all([
+  const [categories, budgets, spending, income, saved] = await Promise.all([
     prisma.category.findMany({
       where: { userId, group: { not: "INCOME" } },
       orderBy: { name: "asc" },
@@ -96,6 +111,7 @@ budgetsRouter.get("/:month", async (req, res) => {
       _sum: { amount: true },
     }),
     incomeFor(userId, month),
+    savedFor(userId, month),
   ]);
 
   const budgetOf = new Map(budgets.map((b) => [b.categoryId, b.amount]));
@@ -115,6 +131,7 @@ budgetsRouter.get("/:month", async (req, res) => {
       }))
       .filter((c) => !c.archived || c.budget !== null || c.spent !== "0.00"),
     income,
+    saved,
   });
 });
 

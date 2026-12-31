@@ -119,7 +119,7 @@ describe("invalid input", () => {
     [{ amount: "12345678901" }, "too large"],
     [{ date: "2026-02-30" }, "not a real date"],
     [{ date: "Oct 18" }, "date in the wrong format"],
-    [{ type: "TRANSFER" }, "transfers aren't supported yet"],
+    [{ type: "TRANSFER" }, "a transfer with a category and no To account"],
     [{ accountId: "not-an-id" }, "malformed account id"],
     [{ notes: "x".repeat(201) }, "notes too long"],
     [{ userId: "someone-else" }, "sneaking in another user"],
@@ -510,7 +510,7 @@ describe("editing transactions", () => {
     [{ amount: "0" }, "zero amount"],
     [{ amount: "-5" }, "negative amount"],
     [{ date: "2026-02-30" }, "not a real date"],
-    [{ type: "TRANSFER" }, "transfers aren't supported yet"],
+    [{ type: "TRANSFER" }, "turning an expense into a transfer"],
     [{ userId: "someone-else" }, "sneaking in another user"],
   ])("rejects %o (%s) and leaves it unchanged", async (change) => {
     const { account, groceries } = await setUp(alice);
