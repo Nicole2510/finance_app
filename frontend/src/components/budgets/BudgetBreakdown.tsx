@@ -4,12 +4,13 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { breakdown, type Split } from '../../lib/budgets'
 import { formatMoney, sumAmounts } from '../../lib/money'
-import type { BudgetLine, MonthIncome } from '../../lib/types'
+import type { BudgetLine, MonthIncome, MonthSaved } from '../../lib/types'
 import ProgressBar from './ProgressBar'
 
 type Props = {
   split: Split // the month's split (50/30/20 until one is saved)
   income: MonthIncome
+  saved: MonthSaved // moved into savings and investment accounts this month
   lines: BudgetLine[]
   onEdit: () => void
 }
@@ -24,11 +25,12 @@ function receivedGap(income: MonthIncome) {
 // Expected income split into Needs, Wants and Savings & debt targets, against
 // what's planned. With no expected income the targets are $0, and a small
 // "Set up pay" link points to the pay schedules.
-function BudgetBreakdown({ split, income, lines, onEdit }: Props) {
+function BudgetBreakdown({ split, income, saved, lines, onEdit }: Props) {
   const label = `${split.needsPct}/${split.wantsPct}/${split.savingsPct}`
   const noIncome = Number(income.expected) === 0
   const paydays = income.paydays.length
   const gap = receivedGap(income)
+  const moved = sumAmounts([saved.savings, saved.investments])
 
   return (
     <section className="mt-8">
@@ -79,6 +81,15 @@ function BudgetBreakdown({ split, income, lines, onEdit }: Props) {
                 {formatMoney(b.difference)} {b.over ? 'over target' : 'unallocated'}
               </span>
             </div>
+            {/* Transfers into savings aren't spending, but they count toward this share */}
+            {b.id === 'savings' && (
+              <div className="mt-[18px] flex justify-between gap-3 border-t border-border pt-3.5 text-sm tabular-nums">
+                <span className="text-muted-foreground">Moved to savings</span>
+                <span className={cn('font-medium', Number(moved) > 0 && 'text-(--green)')}>
+                  {formatMoney(moved)}
+                </span>
+              </div>
+            )}
           </article>
         ))}
       </div>

@@ -172,6 +172,7 @@ function Budgets() {
             <BudgetBreakdown
               split={split}
               income={current.data!.income}
+              saved={current.data!.saved}
               lines={lines}
               onEdit={() => setEditingPlan(true)}
             />

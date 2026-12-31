@@ -95,7 +95,15 @@ export type MonthIncome = {
   paydays: { date: string; amount: string; source: string }[]
 }
 
-export type BudgetMonth = { month: string; categories: BudgetLine[]; income: MonthIncome }
+// Money moved into savings and investment accounts in a month (transfers)
+export type MonthSaved = { savings: string; investments: string }
+
+export type BudgetMonth = {
+  month: string
+  categories: BudgetLine[]
+  income: MonthIncome
+  saved: MonthSaved
+}
 
 // The 50/30/20 split a month uses (from the month it started)
 export type BudgetPlan = {
