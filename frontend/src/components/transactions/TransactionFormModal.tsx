@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Trash2 } from 'lucide-react'
 import Modal from '../Modal'
 import DatePicker from '../DatePicker'
 import { categoriesFor } from '../../lib/categories'
@@ -11,8 +11,10 @@ import CategoryPicker from '../CategoryPicker'
 import ListPicker from '../ListPicker'
 import { Field, FieldLabel, FormActions, FormError, Input } from '../form'
 
-// What the API expects
-export type TransactionValues = {
+// What the API expects: income or an expense, or a transfer
+export type TransactionValues = EntryValues | TransferValues
+
+type EntryValues = {
   type: EntryType
   amount: string
   date: string
@@ -21,6 +23,24 @@ export type TransactionValues = {
   incomeSourceId: string | null
   debtId: string | null // the loan this repays
   notes: string | null
+}
+
+// Money moved from one of your accounts (accountId) to another (toAccountId)
+type TransferValues = {
+  type: 'TRANSFER'
+  amount: string
+  date: string
+  accountId: string
+  toAccountId: string
+  notes: string | null
+}
+
+type FormType = EntryType | 'TRANSFER'
+
+const TYPE_LABEL: Record<FormType, string> = {
+  EXPENSE: 'Expense',
+  INCOME: 'Income',
+  TRANSFER: 'Transfer',
 }
 
 type Props = {
@@ -52,17 +72,29 @@ function TransactionFormModal({
   preset,
 }: Props) {
   // Archived records are only offered if this transaction already uses them
-  const usableAccounts = accounts.filter((a) => a.archivedAt === null || a.id === t?.account.id)
+  const usableAccounts = accounts.filter(
+    (a) => a.archivedAt === null || a.id === t?.account.id || a.id === t?.toAccount?.id,
+  )
   const usableSources = sources
     .filter((s) => s.archivedAt === null || s.id === t?.incomeSource?.id)
     .sort((a, b) => a.name.localeCompare(b.name))
 
-  const [type, setType] = useState<EntryType>(
-    preset?.type ?? (t?.type === 'INCOME' ? 'INCOME' : 'EXPENSE'), // never opens adjustments
+  const [type, setType] = useState<FormType>(
+    // Never opens adjustments or lending
+    preset?.type ?? (t?.type === 'INCOME' || t?.type === 'TRANSFER' ? t.type : 'EXPENSE'),
   )
+  // The type the chosen category belongs to: the last of Expense or Income picked
+  const [entryType, setEntryType] = useState<EntryType>(type === 'INCOME' ? 'INCOME' : 'EXPENSE')
   const [amount, setAmount] = useState(t?.amount ?? '')
   const [date, setDate] = useState(t?.date ?? today())
   const [accountId, setAccountId] = useState(t?.account.id ?? usableAccounts[0]?.id ?? '')
+  // Where a transfer goes: at first a savings account if there is one
+  const [toAccountId, setToAccountId] = useState(() => {
+    if (t?.toAccount) return t.toAccount.id
+    const others = usableAccounts.filter((a) => a.id !== accountId)
+    return (others.find((a) => a.type === 'SAVINGS') ?? others[0])?.id ?? ''
+  })
+  const sameAccount = type === 'TRANSFER' && accountId === toAccountId
   const [categoryId, setCategoryId] = useState(
     t?.category?.id ??
       preset?.categoryId ??
@@ -82,17 +114,20 @@ function TransactionFormModal({
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
-  const categoryOptions = categoriesFor(type, categories, t?.category?.id)
+  const categoryOptions = categoriesFor(entryType, categories, t?.category?.id)
   const account = accounts.find((a) => a.id === accountId)
+  const accountOptions = usableAccounts.map((a) => ({ value: a.id, label: a.name }))
 
-  // Switching type changes which categories fit, so pick one that does
-  // Switching type: remember this type's category, then restore the other
-  // type's (or pick its first category the first time you switch to it)
-  function changeType(next: EntryType) {
+  // Switching between Expense and Income: remember this type's category, then
+  // restore the other type's (or pick its first category the first time).
+  // Transfers have no category, so the last one shown is kept for coming back.
+  function changeType(next: FormType) {
     if (next === type) return
-    const chosen = { ...chosenByType, [type]: categoryId }
-    setChosenByType(chosen)
     setType(next)
+    if (next === 'TRANSFER' || next === entryType) return
+    const chosen = { ...chosenByType, [entryType]: categoryId }
+    setChosenByType(chosen)
+    setEntryType(next)
 
     const options = categoriesFor(next, categories, t?.category?.id)
     const previous = chosen[next]
@@ -104,18 +139,29 @@ function TransactionFormModal({
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setSaving(true)
-    const problem = await onSubmit({
-      type,
-      amount: amount.trim(),
-      date,
-      accountId,
-      categoryId,
-      incomeSourceId: type === 'INCOME' && sourceId ? sourceId : null,
-      // Expenses can repay a loan. Income keeps any link it already had (e.g.
-      // a loan's money arriving).
-      debtId: type === 'EXPENSE' ? debtId || null : (t?.debt?.id ?? null),
-      notes: notes.trim() || null,
-    })
+    const problem = await onSubmit(
+      type === 'TRANSFER'
+        ? {
+            type,
+            amount: amount.trim(),
+            date,
+            accountId,
+            toAccountId,
+            notes: notes.trim() || null,
+          }
+        : {
+            type,
+            amount: amount.trim(),
+            date,
+            accountId,
+            categoryId,
+            incomeSourceId: type === 'INCOME' && sourceId ? sourceId : null,
+            // Expenses can repay a loan. Income keeps any link it already had (e.g.
+            // a loan's money arriving).
+            debtId: type === 'EXPENSE' ? debtId || null : (t?.debt?.id ?? null),
+            notes: notes.trim() || null,
+          },
+    )
     setSaving(false)
     if (problem) setError(problem)
     else onClose()
@@ -142,7 +188,7 @@ function TransactionFormModal({
               type === 'EXPENSE' ? 'bg-muted' : 'bg-[#e8e7f0]',
             )}
           >
-            {type === 'EXPENSE' ? 'Expense' : 'Income'}
+            {TYPE_LABEL[type]}
           </p>
         )
       }
@@ -151,13 +197,13 @@ function TransactionFormModal({
       <form onSubmit={submit}>
         {/* Only new transactions choose a type; a saved one shows it in the header */}
         {!t && !preset && (
-          // Expense / Income switch
+          // Expense / Income / Transfer switch
           <div
-            className="mb-5 grid grid-cols-2 gap-1 rounded-[10px] bg-muted p-1"
+            className="mb-5 grid grid-cols-3 gap-1 rounded-[10px] bg-muted p-1"
             role="radiogroup"
             aria-label="Type"
           >
-            {(['EXPENSE', 'INCOME'] as const).map((option) => (
+            {(['EXPENSE', 'INCOME', 'TRANSFER'] as const).map((option) => (
               <button
                 key={option}
                 type="button"
@@ -170,7 +216,7 @@ function TransactionFormModal({
                 )}
                 onClick={() => changeType(option)}
               >
-                {option === 'EXPENSE' ? 'Expense' : 'Income'}
+                {TYPE_LABEL[option]}
               </button>
             ))}
           </div>
@@ -198,30 +244,79 @@ function TransactionFormModal({
           )}
         </Field>
 
-        <Field as="div">
-          <FieldLabel id="account-label">
-            {type === 'INCOME' ? 'Paid into' : 'Paid from'}
-          </FieldLabel>
-          <ListPicker
-            title={type === 'INCOME' ? 'Paid into' : 'Paid from'}
-            labelId="account-label"
-            value={accountId}
-            options={usableAccounts.map((a) => ({ value: a.id, label: a.name }))}
-            onChange={setAccountId}
-            placeholder="Choose an account"
-          />
-        </Field>
+        {type === 'TRANSFER' ? (
+          // From ⇄ To, side by side
+          <Field as="div">
+            <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <FieldLabel id="from-label">From</FieldLabel>
+                <ListPicker
+                  title="From"
+                  labelId="from-label"
+                  value={accountId}
+                  options={accountOptions}
+                  onChange={setAccountId}
+                  placeholder="Choose an account"
+                />
+              </div>
+              <button
+                type="button"
+                aria-label="Swap From and To"
+                className="grid h-11 w-10 cursor-pointer place-items-center rounded-[10px] border-none bg-muted text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                onClick={() => {
+                  setAccountId(toAccountId)
+                  setToAccountId(accountId)
+                }}
+              >
+                <ArrowLeftRight size={17} aria-hidden />
+              </button>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <FieldLabel id="to-label">To</FieldLabel>
+                <ListPicker
+                  title="To"
+                  labelId="to-label"
+                  align="end"
+                  value={toAccountId}
+                  options={accountOptions}
+                  onChange={setToAccountId}
+                  placeholder="Choose an account"
+                />
+              </div>
+            </div>
+            {sameAccount && (
+              <span role="alert" className="text-[13px] text-destructive">
+                Choose two different accounts.
+              </span>
+            )}
+          </Field>
+        ) : (
+          <>
+            <Field as="div">
+              <FieldLabel id="account-label">
+                {type === 'INCOME' ? 'Paid into' : 'Paid from'}
+              </FieldLabel>
+              <ListPicker
+                title={type === 'INCOME' ? 'Paid into' : 'Paid from'}
+                labelId="account-label"
+                value={accountId}
+                options={accountOptions}
+                onChange={setAccountId}
+                placeholder="Choose an account"
+              />
+            </Field>
 
-        <Field as="div">
-          <FieldLabel id="category-label">Category</FieldLabel>
-          {/* A floating card drawn by the app, so it stays inside the window */}
-          <CategoryPicker
-            categories={categoryOptions}
-            value={categoryId}
-            onChange={setCategoryId}
-            labelId="category-label"
-          />
-        </Field>
+            <Field as="div">
+              <FieldLabel id="category-label">Category</FieldLabel>
+              {/* A floating card drawn by the app, so it stays inside the window */}
+              <CategoryPicker
+                categories={categoryOptions}
+                value={categoryId}
+                onChange={setCategoryId}
+                labelId="category-label"
+              />
+            </Field>
+          </>
+        )}
 
         {type === 'INCOME' && (
           <Field as="div">
@@ -277,7 +372,12 @@ function TransactionFormModal({
           <Button
             type="submit"
             size="lg"
-            disabled={!amount.trim() || !accountId || !categoryId || saving}
+            disabled={
+              !amount.trim() ||
+              !accountId ||
+              saving ||
+              (type === 'TRANSFER' ? !toAccountId || sameAccount : !categoryId)
+            }
           >
             {t ? 'Save changes' : (preset?.title ?? 'Add transaction')}
           </Button>

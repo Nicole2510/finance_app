@@ -2,8 +2,8 @@ import { categoryGroups } from './categoryGroups'
 import { formatMoney } from './money'
 import type { Transaction } from './types'
 
-// How a transaction shows up in lists. Adjustments have no category, so they
-// get their own name, icon and pill. Used everywhere transactions appear.
+// How a transaction shows up in lists. Adjustments, lending and transfers have
+// no category, so they get their own name, icon and pill. Used everywhere transactions appear.
 export function describeTransaction(t: Transaction) {
   if (t.type === 'ADJUSTMENT') {
     const negative = t.amount.startsWith('-')
@@ -29,6 +29,21 @@ export function describeTransaction(t: Transaction) {
     }
   }
 
+  // A transfer moves your own money, so it has no plus or minus. Money put
+  // into savings or investments gets a Savings pill: it counts toward your plan.
+  if (t.type === 'TRANSFER') {
+    const saving = t.toAccount?.type === 'SAVINGS' || t.toAccount?.type === 'INVESTMENT'
+    return {
+      emoji: '⇄',
+      name: `${t.account.name} → ${t.toAccount?.name ?? '?'}`,
+      pill: saving
+        ? { label: 'Savings', className: 'savings' }
+        : { label: 'Transfer', className: 'transfer' },
+      amountText: formatMoney(t.amount),
+      isIncome: false,
+    }
+  }
+
   const isIncome = t.type === 'INCOME'
   return {
     emoji: t.category?.emoji ?? '·',
@@ -39,4 +54,12 @@ export function describeTransaction(t: Transaction) {
     amountText: `${isIncome ? '+' : '−'}${formatMoney(t.amount)}`,
     isIncome,
   }
+}
+
+// A transaction's effect as a signed amount, for adding up a selection: money
+// in is positive, money out negative, and adjustments carry their own sign.
+// A transfer stays within your own accounts, so it adds nothing.
+export function signedAmount(t: Transaction) {
+  if (t.type === 'TRANSFER') return '0.00'
+  return t.type === 'EXPENSE' || t.type === 'LEND_OUT' ? `-${t.amount}` : t.amount
 }

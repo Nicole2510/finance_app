@@ -3,7 +3,7 @@ import type { EntryType } from './types'
 // What the Transactions page is filtered by
 export type Filters = {
   search: string
-  type: EntryType | 'ALL'
+  type: EntryType | 'TRANSFER' | 'ALL'
   accountId: string // 'ALL' or an account id
 }
 

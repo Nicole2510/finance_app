@@ -41,14 +41,16 @@ export type EntryType = 'INCOME' | 'EXPENSE'
 // A transaction comes with the names of what it belongs to, so lists can show them
 export type Transaction = {
   id: string
-  // Lending moves money to and from someone you lent it to (no category)
-  type: EntryType | 'ADJUSTMENT' | 'LEND_OUT' | 'LEND_BACK'
+  // Lending moves money to and from someone you lent it to (no category).
+  // A transfer moves it between two of your accounts (no category).
+  type: EntryType | 'ADJUSTMENT' | 'LEND_OUT' | 'LEND_BACK' | 'TRANSFER'
   // Positive for income and expenses (type gives the direction);
   // adjustments carry their own sign, e.g. "-3.15"
   amount: string
   date: string // "YYYY-MM-DD"
   notes: string | null
-  account: { id: string; name: string }
+  account: { id: string; name: string } // for a transfer, where the money left
+  toAccount: { id: string; name: string; type: AccountType } | null // where a transfer went
   category: { id: string; name: string; emoji: string | null; group: CategoryGroup } | null
   incomeSource: { id: string; name: string } | null
   debt: { id: string; name: string; direction: DebtDirection } | null // what it repays

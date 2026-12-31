@@ -22,10 +22,12 @@ type Props<T extends string> = {
   className?: string // extra classes for the box
   trigger?: ReactElement // replaces the box entirely (e.g. an icon button)
   compact?: boolean // a smaller list card, for short menus inside cards
+  align?: 'start' | 'end' // which edge of the box the list lines up with
 }
 
 // A box that opens a floating card with a list of choices (✓ on the current one).
 // Up/Down move between choices; Enter picks; Escape or clicking outside closes.
+// Opens below the box and scrolls past 5 choices.
 function ListPicker<T extends string>({
   title,
   value,
@@ -38,6 +40,7 @@ function ListPicker<T extends string>({
   className,
   trigger,
   compact = false,
+  align = 'start',
 }: Props<T>) {
   const [open, setOpen] = useState(false)
   const chosen = options.find((o) => o.value === value)
@@ -76,8 +79,17 @@ function ListPicker<T extends string>({
         )}
       </PopoverTrigger>
 
+      {/* Always opens downward, showing up to 5 choices (then it scrolls). If
+          there's less room than that below, it gets shorter instead of flipping. */}
       <PickerCard
-        className={compact ? 'min-w-44' : 'min-w-64'}
+        side="bottom"
+        align={align}
+        avoidCollisions={false}
+        className={
+          compact
+            ? 'max-h-[min(calc(12.25rem+2px),var(--radix-popover-content-available-height))] min-w-44'
+            : 'max-h-[min(calc(16rem+2px),var(--radix-popover-content-available-height))] min-w-64'
+        }
         // Start on the current choice, not the ✕
         onOpenAutoFocus={(e) => {
           e.preventDefault()
