@@ -101,7 +101,7 @@ accountsRouter.patch("/:id", async (req, res) => {
   if (openingDate !== undefined) {
     const earlier = await prisma.transaction.count({
       where: {
-        accountId: account.id,
+        OR: [{ accountId: account.id }, { toAccountId: account.id }],
         date: { gte: account.openingDate, lt: new Date(openingDate) },
       },
     });
@@ -169,7 +169,9 @@ accountsRouter.post("/:id/reconcile", async (req, res) => {
 accountsRouter.delete("/:id", async (req, res) => {
   const account = await findOwned(req.user!.id, req.params.id);
 
-  const used = await prisma.transaction.count({ where: { accountId: account.id } });
+  const used = await prisma.transaction.count({
+    where: { OR: [{ accountId: account.id }, { toAccountId: account.id }] },
+  });
   if (used > 0) {
     throw new HttpError(
       409,

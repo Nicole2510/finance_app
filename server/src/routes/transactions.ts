@@ -13,7 +13,7 @@ import { HttpError } from "../lib/httpError.js";
 import { dateSchema, moneySchema, parseBody } from "../lib/validation.js";
 import { monthRange, monthSchema } from "../lib/months.js";
 
-// Income and expenses. Transfers arrive in M5.
+// Income, expenses and transfers between your own accounts
 export const transactionsRouter = Router();
 transactionsRouter.use(requireUser);
 
@@ -31,6 +31,20 @@ export const createSchema = z.strictObject({
 
 // Edits: any of the same fields; incomeSourceId or debtId: null removes it
 const updateSchema = createSchema.partial();
+
+// Moving money between two of your accounts: from accountId to toAccountId.
+// Not income or spending, so no category, income source or debt.
+const transferSchema = z.strictObject({
+  type: z.literal("TRANSFER"),
+  amount: createSchema.shape.amount,
+  date: dateSchema,
+  accountId: z.uuid(), // where the money leaves
+  toAccountId: z.uuid(), // where it arrives
+  notes: createSchema.shape.notes,
+});
+
+// Editing a transfer: any of the same fields. It stays a transfer.
+const updateTransferSchema = transferSchema.partial();
 
 const listSchema = z
   .object({
@@ -53,6 +67,7 @@ const listSchema = z
 // Related records each transaction is sent with, so the UI can show their names
 const related = {
   account: { select: { id: true, name: true } },
+  toAccount: { select: { id: true, name: true, type: true } },
   category: { select: { id: true, name: true, emoji: true, group: true } },
   incomeSource: { select: { id: true, name: true } },
   debt: { select: { id: true, name: true, direction: true } },
@@ -69,6 +84,7 @@ function toJson(t: TransactionWithRelated) {
     date: t.date.toISOString().slice(0, 10),
     notes: t.notes,
     account: t.account,
+    toAccount: t.toAccount,
     category: t.category,
     incomeSource: t.incomeSource,
     debt: t.debt,
@@ -145,6 +161,32 @@ async function assertValidDebt(userId: string, debtId: string, keptDebtId?: stri
   }
 }
 
+// A transfer needs two different accounts of this user's, both active (an
+// archived one is fine if the transfer already used it, so it stays editable)
+async function assertValidTransfer(
+  userId: string,
+  fromId: string,
+  toId: string,
+  kept?: Pick<Transaction, "accountId" | "toAccountId">,
+) {
+  if (fromId === toId) throw new HttpError(400, "Choose two different accounts");
+  const accounts = await prisma.account.findMany({
+    where: { id: { in: [fromId, toId] }, userId },
+  });
+  const keptIds = [kept?.accountId, kept?.toAccountId];
+  const usable = (id: string) => {
+    const account = accounts.find((a) => a.id === id);
+    return account && (account.archivedAt === null || keptIds.includes(account.id));
+  };
+  if (!usable(fromId)) throw new HttpError(400, "Choose an active account to move money from");
+  if (!usable(toId)) throw new HttpError(400, "Choose an active account to move money to");
+}
+
+// The accounts a transaction changes: both sides of a transfer
+function accountsOf(t: Pick<Transaction, "accountId" | "toAccountId">) {
+  return t.toAccountId ? [t.accountId, t.toAccountId] : [t.accountId];
+}
+
 // Marks accounts as updated now. Called alongside every change to their
 // transactions, so an account's "updated" time reflects its latest activity.
 export function touchAccounts(userId: string, accountIds: string[]) {
@@ -172,7 +214,8 @@ transactionsRouter.get("/", async (req, res) => {
     where: {
       userId: req.user!.id,
       ...(range ? { date: range } : {}),
-      ...(accountId ? { accountId } : {}),
+      // An account's transactions include transfers into it
+      ...(accountId ? { OR: [{ accountId }, { toAccountId: accountId }] } : {}),
       ...(categoryId ? { categoryId } : {}),
       ...(debtId ? { debtId } : {}),
     },
@@ -186,6 +229,21 @@ transactionsRouter.get("/", async (req, res) => {
 
 transactionsRouter.post("/", async (req, res) => {
   const userId = req.user!.id;
+
+  if (req.body?.type === "TRANSFER") {
+    const data = parseBody(transferSchema, req.body);
+    await assertValidTransfer(userId, data.accountId, data.toAccountId);
+    const [transaction] = await prisma.$transaction([
+      prisma.transaction.create({
+        data: { ...data, date: new Date(data.date), userId },
+        include: related,
+      }),
+      touchAccounts(userId, accountsOf(data)),
+    ]);
+    res.status(201).json(toJson(transaction));
+    return;
+  }
+
   const data = parseBody(createSchema, req.body);
   await assertValidReferences(userId, data);
   if (data.debtId) await assertValidDebt(userId, data.debtId);
@@ -217,14 +275,14 @@ transactionsRouter.post("/bulk-delete", async (req, res) => {
 
   const owned = await prisma.transaction.findMany({
     where: { id: { in: ids }, userId },
-    select: { accountId: true },
+    select: { accountId: true, toAccountId: true },
   });
   if (owned.length !== ids.length)
     throw new HttpError(404, "Some of those transactions weren't found");
 
   const [deleted] = await prisma.$transaction([
     prisma.transaction.deleteMany({ where: { id: { in: ids }, userId } }),
-    touchAccounts(userId, [...new Set(owned.map((t) => t.accountId))]),
+    touchAccounts(userId, [...new Set(owned.flatMap(accountsOf))]),
   ]);
   res.json({ deleted: deleted.count });
 });
@@ -239,11 +297,29 @@ async function findOwned(userId: string, id: string) {
 transactionsRouter.patch("/:id", async (req, res) => {
   const userId = req.user!.id;
   const existing = await findOwned(userId, req.params.id);
-  const changes = parseBody(updateSchema, req.body);
   if (existing.type === "ADJUSTMENT") {
     throw new HttpError(400, "Adjustments can't be edited. Delete it and reconcile again.");
   }
-  if (existing.type === "TRANSFER") throw new HttpError(400, "Transfers can't be edited yet");
+
+  if (existing.type === "TRANSFER") {
+    const changes = parseBody(updateTransferSchema, req.body);
+    // Checked as it would be after the change, e.g. swapping From and To
+    const from = changes.accountId ?? existing.accountId;
+    const to = changes.toAccountId ?? existing.toAccountId!;
+    await assertValidTransfer(userId, from, to, existing);
+    const [transaction] = await prisma.$transaction([
+      prisma.transaction.update({
+        where: { id: existing.id },
+        data: { ...changes, ...(changes.date ? { date: new Date(changes.date) } : {}) },
+        include: related,
+      }),
+      touchAccounts(userId, [...new Set([...accountsOf(existing), from, to])]),
+    ]);
+    res.json(toJson(transaction));
+    return;
+  }
+
+  const changes = parseBody(updateSchema, req.body);
   if (existing.type === "LEND_OUT" || existing.type === "LEND_BACK") {
     throw new HttpError(400, "Lending is changed from the Debts page");
   }
@@ -285,7 +361,7 @@ transactionsRouter.delete("/:id", async (req, res) => {
   // Delete the transaction from the database
   await prisma.$transaction([
     prisma.transaction.delete({ where: { id: transaction.id } }),
-    touchAccounts(req.user!.id, [transaction.accountId]),
+    touchAccounts(req.user!.id, accountsOf(transaction)),
   ]);
 
   // Respond with 204 No Content to indicate successful deletion

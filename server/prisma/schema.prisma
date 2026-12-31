@@ -45,8 +45,12 @@ model Transaction {
 
   // NoAction: you can't delete an account/category that still has
   // transactions (we archive those instead)
-  account   Account @relation(fields: [accountId], references: [id], onDelete: NoAction)
-  accountId String // Foreign key
+  account   Account @relation("TransactionAccount", fields: [accountId], references: [id], onDelete: NoAction)
+  accountId String // Foreign key; for a transfer, the account the money leaves
+
+  // Transfers only: the account the money goes to
+  toAccount   Account? @relation("TransferTo", fields: [toAccountId], references: [id], onDelete: NoAction)
+  toAccountId String?
 
   // Required for INCOME and EXPENSE (enforced by a CHECK in the database);
   // adjustments have none
@@ -69,6 +73,7 @@ model Transaction {
   @@index([categoryId])
   @@index([incomeSourceId])
   @@index([debtId])
+  @@index([toAccountId])
 }
 
 // Bank Account
@@ -85,7 +90,8 @@ model Account {
   // Credit cards only: the most you can owe (optional)
   creditLimit    Decimal?      @db.Decimal(12, 2)
   archivedAt     DateTime?
-  transactions   Transaction[]
+  transactions   Transaction[] @relation("TransactionAccount")
+  transfersIn    Transaction[] @relation("TransferTo") // transfers into this account
 
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId String
