@@ -167,6 +167,8 @@ enum TransactionType {
   EXPENSE
   TRANSFER
   ADJUSTMENT // corrects a balance to match the bank; amount can be negative
+  LEND_OUT // money you lend someone: leaves the account, isn't spending
+  LEND_BACK // that money coming back: joins the account, isn't income
 }
 
 // Budget group for a category (50/30/20 rule); income is its own group

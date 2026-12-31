@@ -244,6 +244,9 @@ transactionsRouter.patch("/:id", async (req, res) => {
     throw new HttpError(400, "Adjustments can't be edited. Delete it and reconcile again.");
   }
   if (existing.type === "TRANSFER") throw new HttpError(400, "Transfers can't be edited yet");
+  if (existing.type === "LEND_OUT" || existing.type === "LEND_BACK") {
+    throw new HttpError(400, "Lending is changed from the Debts page");
+  }
 
   // Check the transaction as it would be after the change, not just the new
   // fields: e.g. switching to income also needs an income category

@@ -452,3 +452,172 @@ describe("recording repayments", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("lending from an account", () => {
+  const lend = (accountId?: string) => ({
+    direction: "OWED_TO_ME",
+    name: "Lent for a trip",
+    counterparty: "A friend",
+    startAmount: "600",
+    startDate: "2026-11-01",
+    ...(accountId ? { accountId } : {}),
+  });
+
+  async function account(user = alice, name = "Chequing") {
+    const { body } = await user.post("/api/accounts", {
+      name,
+      type: "CHEQUING",
+      openingBalance: "1000",
+      openingDate: "2026-01-01",
+    });
+    return body as { id: string };
+  }
+
+  async function balance(id: string, user = alice) {
+    const list = (await user.get("/api/accounts?includeArchived=true")).body;
+    return list.find((a: { id: string }) => a.id === id).currentBalance;
+  }
+
+  const moneyBack = (id: string, accountId: string, amount = "150") =>
+    alice.post(`/api/debts/${id}/money-back`, { amount, date: "2026-12-01", accountId });
+
+  it("takes the money out of the account it came from", async () => {
+    const from = await account();
+
+    const res = await alice.post("/api/debts", lend(from.id));
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ fromAccountId: from.id, left: "600.00", repaid: "0.00" });
+    expect(await balance(from.id)).toBe("400.00");
+  });
+
+  it("doesn't count lending as spending or income", async () => {
+    const from = await account();
+    const { body: debt } = await alice.post("/api/debts", lend(from.id));
+    await moneyBack(debt.id, from.id);
+
+    const lending = await prisma.transaction.findMany({ where: { debtId: debt.id } });
+    expect(lending.map((t) => t.type).sort()).toEqual(["LEND_BACK", "LEND_OUT"]);
+    expect(lending.every((t) => t.categoryId === null)).toBe(true);
+  });
+
+  it("can still track an old loan without an account", async () => {
+    const res = await alice.post("/api/debts", lend());
+
+    expect(res.status).toBe(201);
+    expect(res.body.fromAccountId).toBeNull();
+  });
+
+  it("only lets money you lend come from an account", async () => {
+    const from = await account();
+
+    const res = await alice.post("/api/debts", { ...loan, accountId: from.id });
+
+    expect(res.status).toBe(400);
+    expect(await prisma.debt.count()).toBe(0);
+  });
+
+  it.each([
+    ["someone else's account", async () => (await account(bob)).id],
+    [
+      "an archived account",
+      async () => {
+        const a = await account();
+        await alice.patch(`/api/accounts/${a.id}`, { archived: true });
+        return a.id;
+      },
+    ],
+  ])("won't lend from %s", async (_label, makeAccount) => {
+    const res = await alice.post("/api/debts", lend(await makeAccount()));
+
+    expect(res.status).toBe(400);
+    expect(await prisma.debt.count()).toBe(0);
+  });
+
+  it("puts money back into the account you choose", async () => {
+    const from = await account();
+    const savings = await account(alice, "Savings");
+    const { body: debt } = await alice.post("/api/debts", lend(from.id));
+
+    const res = await moneyBack(debt.id, savings.id);
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ repaid: "150.00", left: "450.00" });
+    expect(await balance(from.id)).toBe("400.00");
+    expect(await balance(savings.id)).toBe("1150.00");
+  });
+
+  it("shows money back in the debt's transactions", async () => {
+    const from = await account();
+    const { body: debt } = await alice.post("/api/debts", lend(from.id));
+    await moneyBack(debt.id, from.id);
+
+    const list = (await alice.get(`/api/transactions?debtId=${debt.id}`)).body;
+
+    expect(list.map((t: { type: string }) => t.type).sort()).toEqual(["LEND_BACK", "LEND_OUT"]);
+  });
+
+  it("only takes money back on money you lent, and not when archived", async () => {
+    const from = await account();
+    const owed = await createDebt();
+    const { body: lent } = await alice.post("/api/debts", lend(from.id));
+    await alice.patch(`/api/debts/${lent.id}`, { archived: true });
+
+    expect((await moneyBack(owed.id, from.id)).status).toBe(400);
+    expect((await moneyBack(lent.id, from.id)).status).toBe(400);
+  });
+
+  it("won't take money back for someone else's debt", async () => {
+    const from = await account();
+    const { body: debt } = await alice.post("/api/debts", lend(from.id));
+
+    const res = await bob.post(`/api/debts/${debt.id}/money-back`, {
+      amount: "10",
+      date: "2026-12-01",
+      accountId: from.id,
+    });
+
+    expect(res.status).toBe(404);
+  });
+
+  it("moves the money that left when the amount lent is edited", async () => {
+    const from = await account();
+    const { body: debt } = await alice.post("/api/debts", lend(from.id));
+
+    const res = await alice.patch(`/api/debts/${debt.id}`, { startAmount: "700" });
+
+    expect(res.body.left).toBe("700.00");
+    expect(await balance(from.id)).toBe("300.00");
+  });
+
+  it("won't edit lending as an ordinary transaction", async () => {
+    const from = await account();
+    const { body: debt } = await alice.post("/api/debts", lend(from.id));
+    const [t] = (await alice.get(`/api/transactions?debtId=${debt.id}`)).body;
+
+    const res = await alice.patch(`/api/transactions/${t.id}`, { amount: "1" });
+
+    expect(res.status).toBe(400);
+  });
+
+  it("deleting the debt puts the account back as it was", async () => {
+    const from = await account();
+    const { body: debt } = await alice.post("/api/debts", lend(from.id));
+    await moneyBack(debt.id, from.id);
+
+    const res = await alice.delete(`/api/debts/${debt.id}`);
+
+    expect(res.status).toBe(204);
+    expect(await balance(from.id)).toBe("1000.00");
+    expect(await prisma.transaction.count()).toBe(0);
+  });
+
+  it("can't change who owes whom once money has moved", async () => {
+    const from = await account();
+    const { body: debt } = await alice.post("/api/debts", lend(from.id));
+
+    const res = await alice.patch(`/api/debts/${debt.id}`, { direction: "OWED_BY_ME" });
+
+    expect(res.status).toBe(409);
+  });
+});
