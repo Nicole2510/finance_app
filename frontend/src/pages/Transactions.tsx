@@ -7,7 +7,7 @@ import { currentMonth, dayLabel, formatDate, monthLabel, today } from '../lib/da
 import { formatMoney, sumAmounts } from '../lib/money'
 import { describeTransaction } from '../lib/transactionDisplay'
 import { NO_FILTERS, type Filters } from '../lib/transactionFilters'
-import type { Account, Category, IncomeSource, Transaction } from '../lib/types'
+import type { Account, Category, Debt, IncomeSource, Transaction } from '../lib/types'
 import DeleteModal from '../components/DeleteModal'
 import PageHeader from '../components/PageHeader'
 import MonthSwitcher from '../components/transactions/MonthSwitcher'
@@ -50,6 +50,7 @@ function Transactions() {
     accounts: Account[]
     categories: Category[]
     sources: IncomeSource[]
+    debts: Debt[]
   } | null>(null)
   // ?open=new (e.g. from the Overview) opens the add form straight away
   const [form, setForm] = useState<{ transaction?: Transaction } | null>(
@@ -85,7 +86,10 @@ function Transactions() {
       apiFetch<Account[]>('/api/accounts?includeArchived=true'),
       apiFetch<Category[]>('/api/categories?includeArchived=true'),
       apiFetch<IncomeSource[]>('/api/income-sources?includeArchived=true'),
-    ]).then(([accounts, categories, sources]) => setLookups({ accounts, categories, sources }))
+      apiFetch<Debt[]>('/api/debts?includeArchived=true'),
+    ]).then(([accounts, categories, sources, debts]) =>
+      setLookups({ accounts, categories, sources, debts }),
+    )
   }, [apiFetch, lookupsVersion])
 
   useEffect(() => {
@@ -127,7 +131,7 @@ function Transactions() {
   const checked = visible.filter((t) => checkedIds.has(t.id))
   // Money in adds, spending subtracts; adjustments carry their own sign
   const checkedTotal = sumAmounts(
-    checked.map((t) => (t.type === 'EXPENSE' ? `-${t.amount}` : t.amount)),
+    checked.map((t) => (t.type === 'EXPENSE' || t.type === 'LEND_OUT' ? `-${t.amount}` : t.amount)),
   )
 
   function check(id: string) {
@@ -294,8 +298,11 @@ function Transactions() {
               <TransactionList
                 transactions={visible}
                 onSelect={(t) =>
-                  // Adjustments can't be edited, so they go straight to Delete
-                  t.type === 'ADJUSTMENT' ? setDeleting(t) : setForm({ transaction: t })
+                  // Adjustments and lending can't be edited here, so they go straight
+                  // to Delete (lending is changed from the Debts page)
+                  t.type === 'INCOME' || t.type === 'EXPENSE'
+                    ? setForm({ transaction: t })
+                    : setDeleting(t)
                 }
                 checkedIds={checkedIds}
                 onCheck={check}

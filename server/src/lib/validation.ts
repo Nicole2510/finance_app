@@ -26,6 +26,12 @@ export const moneySchema = z
   .string()
   .regex(/^-?\d{1,10}(\.\d{1,2})?$/, "must be a string of money, e.g. '2430.00'");
 
+// Money that must be above zero, e.g. a loan amount
+export const positiveMoneySchema = moneySchema.refine(
+  (value) => Number(value) > 0,
+  "amount must be above zero",
+);
+
 // A real calendar date as "YYYY-MM-DD"
 export const dateSchema = z.string().refine((value) => {
   const date = new Date(value);

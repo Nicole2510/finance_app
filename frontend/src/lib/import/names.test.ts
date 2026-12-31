@@ -42,6 +42,7 @@ const account = (id: string, name: string, type: Account['type'], archived = fal
   openingBalance: '0.00',
   openingDate: '2026-01-01',
   currentBalance: '0.00',
+  creditLimit: null,
   archivedAt: archived ? '2026-10-01T00:00:00Z' : null,
   updatedAt: '2026-10-01T00:00:00Z',
 })

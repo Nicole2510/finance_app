@@ -8,6 +8,7 @@ type Variant = 'compact' | 'dialog' | 'wide' | 'large'
 type Props = {
   title?: string
   badge?: ReactNode // small label under the title, e.g. "Expense"
+  actions?: ReactNode // e.g. a ⋯ menu, shown beside the close button
   onClose: () => void
   // All are centred: "compact" for short questions, "dialog" for forms, "wide" for
   // longer lists, "large" for tables
@@ -24,7 +25,7 @@ const WIDTHS: Record<Variant, string> = {
 
 // Popup built on the browser's <dialog>, which gives us Escape-to-close,
 // focus trapping and screen-reader support for free
-function Modal({ title, badge, onClose, variant = 'dialog', children }: Props) {
+function Modal({ title, badge, actions, onClose, variant = 'dialog', children }: Props) {
   // Kept in state (not a ref) so dropdowns inside can be drawn in this dialog
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null)
 
@@ -53,6 +54,12 @@ function Modal({ title, badge, onClose, variant = 'dialog', children }: Props) {
         if (e.target === e.currentTarget) onClose()
       }}
     >
+      {/* Outside the rounded box below (which clips what overflows it), so a
+          menu opened from here can hang past the popup's edge */}
+      {actions && (
+        <div className="absolute top-5 right-15 z-10 max-sm:top-4 max-sm:right-13">{actions}</div>
+      )}
+
       {/* Header on top, content under it. Only the content scrolls, so the
           scrollbar starts below the header instead of running beside it. */}
       <div className="relative flex max-h-[calc(100dvh-32px)] flex-col overflow-hidden rounded-[20px] bg-sidebar shadow-xl shadow-primary/10 max-sm:rounded-[14px]">
@@ -65,7 +72,16 @@ function Modal({ title, badge, onClose, variant = 'dialog', children }: Props) {
           >
             <X size={20} />
           </button>
-          {title && <h2 className="mb-5 pr-10 font-heading text-[26px] font-semibold">{title}</h2>}
+          {title && (
+            <h2
+              className={cn(
+                'mb-5 font-heading text-[26px] font-semibold',
+                actions ? 'pr-20' : 'pr-10',
+              )}
+            >
+              {title}
+            </h2>
+          )}
           {badge}
         </div>
 

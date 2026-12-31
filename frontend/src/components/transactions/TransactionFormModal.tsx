@@ -4,7 +4,7 @@ import Modal from '../Modal'
 import DatePicker from '../DatePicker'
 import { categoriesFor } from '../../lib/categories'
 import { formatDate, today } from '../../lib/dates'
-import type { Account, Category, EntryType, IncomeSource, Transaction } from '../../lib/types'
+import type { Account, Category, Debt, EntryType, IncomeSource, Transaction } from '../../lib/types'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import CategoryPicker from '../CategoryPicker'
@@ -19,6 +19,7 @@ export type TransactionValues = {
   accountId: string
   categoryId: string
   incomeSourceId: string | null
+  debtId: string | null // the loan this repays
   notes: string | null
 }
 
@@ -27,10 +28,15 @@ type Props = {
   accounts: Account[]
   categories: Category[]
   sources: IncomeSource[]
+  debts?: Debt[] // loans an expense can repay
   onClose: () => void
   // Returns an error message to show, or null if it saved
   onSubmit: (values: TransactionValues) => Promise<string | null>
   onDelete?: () => void // only when editing; the page asks to confirm
+  // Opens a new transaction already set up, e.g. a debt repayment: the type is
+  // fixed (no Expense / Income switch) and the category picked if it exists
+  // (and, for a repayment, the loan it repays, which then isn't shown)
+  preset?: { title: string; type: EntryType; categoryId?: string; debtId?: string }
 }
 
 // Add / edit transaction popup
@@ -39,9 +45,11 @@ function TransactionFormModal({
   accounts,
   categories,
   sources,
+  debts = [],
   onClose,
   onSubmit,
   onDelete,
+  preset,
 }: Props) {
   // Archived records are only offered if this transaction already uses them
   const usableAccounts = accounts.filter((a) => a.archivedAt === null || a.id === t?.account.id)
@@ -50,18 +58,26 @@ function TransactionFormModal({
     .sort((a, b) => a.name.localeCompare(b.name))
 
   const [type, setType] = useState<EntryType>(
-    t?.type === 'INCOME' ? 'INCOME' : 'EXPENSE', // the form never opens adjustments
+    preset?.type ?? (t?.type === 'INCOME' ? 'INCOME' : 'EXPENSE'), // never opens adjustments
   )
   const [amount, setAmount] = useState(t?.amount ?? '')
   const [date, setDate] = useState(t?.date ?? today())
   const [accountId, setAccountId] = useState(t?.account.id ?? usableAccounts[0]?.id ?? '')
   const [categoryId, setCategoryId] = useState(
-    t?.category?.id ?? categoriesFor('EXPENSE', categories)[0]?.id ?? '',
+    t?.category?.id ??
+      preset?.categoryId ??
+      categoriesFor(preset?.type ?? 'EXPENSE', categories)[0]?.id ??
+      '',
   )
   // The category last chosen for each type, so switching Expense → Income →
   // Expense brings back what you had instead of a different category
   const [chosenByType, setChosenByType] = useState<Partial<Record<EntryType, string>>>({})
   const [sourceId, setSourceId] = useState(t?.incomeSource?.id ?? '')
+  const [debtId, setDebtId] = useState(t?.debt?.id ?? preset?.debtId ?? '')
+  // Loans you owe (archived ones only if this transaction already repays it)
+  const usableLoans = debts
+    .filter((d) => d.direction === 'OWED_BY_ME' && (d.archivedAt === null || d.id === t?.debt?.id))
+    .sort((a, b) => a.name.localeCompare(b.name))
   const [notes, setNotes] = useState(t?.notes ?? '')
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -95,6 +111,9 @@ function TransactionFormModal({
       accountId,
       categoryId,
       incomeSourceId: type === 'INCOME' && sourceId ? sourceId : null,
+      // Expenses can repay a loan. Income keeps any link it already had (e.g.
+      // a loan's money arriving).
+      debtId: type === 'EXPENSE' ? debtId || null : (t?.debt?.id ?? null),
       notes: notes.trim() || null,
     })
     setSaving(false)
@@ -114,7 +133,7 @@ function TransactionFormModal({
 
   return (
     <Modal
-      title={t ? 'Edit transaction' : 'Add transaction'}
+      title={t ? 'Edit transaction' : (preset?.title ?? 'Add transaction')}
       badge={
         t && (
           <p
@@ -131,7 +150,7 @@ function TransactionFormModal({
     >
       <form onSubmit={submit}>
         {/* Only new transactions choose a type; a saved one shows it in the header */}
-        {!t && (
+        {!t && !preset && (
           // Expense / Income switch
           <div
             className="mb-5 grid grid-cols-2 gap-1 rounded-[10px] bg-muted p-1"
@@ -220,6 +239,25 @@ function TransactionFormModal({
           </Field>
         )}
 
+        {type === 'EXPENSE' && !preset?.debtId && usableLoans.length > 0 && (
+          <Field as="div">
+            <FieldLabel id="debt-label">Repays (optional)</FieldLabel>
+            <ListPicker
+              title="Repays"
+              labelId="debt-label"
+              value={debtId}
+              options={[
+                { value: '', label: 'None' },
+                ...usableLoans.map((d) => ({
+                  value: d.id,
+                  label: d.counterparty ? `${d.name} · ${d.counterparty}` : d.name,
+                })),
+              ]}
+              onChange={setDebtId}
+            />
+          </Field>
+        )}
+
         <Field>
           <FieldLabel>Notes (optional)</FieldLabel>
           <Input
@@ -241,7 +279,7 @@ function TransactionFormModal({
             size="lg"
             disabled={!amount.trim() || !accountId || !categoryId || saving}
           >
-            {t ? 'Save changes' : 'Add transaction'}
+            {t ? 'Save changes' : (preset?.title ?? 'Add transaction')}
           </Button>
         </FormActions>
 

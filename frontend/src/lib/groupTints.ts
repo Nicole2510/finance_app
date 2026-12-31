@@ -9,4 +9,5 @@ export const groupTint: Record<string, string> = {
   income: 'bg-[#e8e7f0]',
   sources: 'bg-[#ebe8e3]',
   adjustment: 'bg-border',
+  lending: 'bg-[#e9e4f5]',
 }

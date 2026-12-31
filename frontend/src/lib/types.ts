@@ -30,6 +30,7 @@ export type Account = {
   openingBalance: string
   openingDate: string // "YYYY-MM-DD"
   currentBalance: string
+  creditLimit: string | null // credit cards only: the most you can owe
   archivedAt: string | null
   updatedAt: string
 }
@@ -40,7 +41,8 @@ export type EntryType = 'INCOME' | 'EXPENSE'
 // A transaction comes with the names of what it belongs to, so lists can show them
 export type Transaction = {
   id: string
-  type: EntryType | 'ADJUSTMENT'
+  // Lending moves money to and from someone you lent it to (no category)
+  type: EntryType | 'ADJUSTMENT' | 'LEND_OUT' | 'LEND_BACK'
   // Positive for income and expenses (type gives the direction);
   // adjustments carry their own sign, e.g. "-3.15"
   amount: string
@@ -49,6 +51,27 @@ export type Transaction = {
   account: { id: string; name: string }
   category: { id: string; name: string; emoji: string | null; group: CategoryGroup } | null
   incomeSource: { id: string; name: string } | null
+  debt: { id: string; name: string; direction: DebtDirection } | null // what it repays
+}
+
+// Money you owe (a loan) or money someone owes you. Credit cards are accounts.
+export type DebtDirection = 'OWED_BY_ME' | 'OWED_TO_ME'
+
+export type Debt = {
+  id: string
+  direction: DebtDirection
+  name: string
+  counterparty: string | null // who it's with
+  startAmount: string
+  startDate: string // "YYYY-MM-DD"
+  interestRate: string | null // yearly %, e.g. "6.90"
+  minPayment: string | null
+  dueDay: number | null // 1–31
+  repaid: string // worked out by the server from linked transactions
+  left: string // never below zero
+  fromAccountId: string | null // lent money: the account it left
+  archivedAt: string | null
+  updatedAt: string
 }
 
 // One spending category on the Budgets page, for one month

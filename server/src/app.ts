@@ -9,6 +9,7 @@ import { transactionsRouter } from "./routes/transactions.js";
 import { importRouter } from "./routes/transactionImport.js";
 import { budgetsRouter } from "./routes/budgets.js";
 import { paySchedulesRouter } from "./routes/paySchedules.js";
+import { debtsRouter } from "./routes/debts.js";
 
 // Creates express app (kept separate from app.listen so tests can use it)
 export const app = express();
@@ -36,6 +37,7 @@ app.use("/api/accounts", accountsRouter);
 app.use("/api/transactions/import", importRouter);
 app.use("/api/transactions", transactionsRouter);
 app.use("/api/budgets", budgetsRouter);
+app.use("/api/debts", debtsRouter);
 
 // Catch any error thrown in a route and send a safe response
 // (must be registered after all routes)

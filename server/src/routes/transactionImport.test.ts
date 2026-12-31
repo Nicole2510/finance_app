@@ -267,6 +267,30 @@ describe("import", () => {
   });
 });
 
+describe("debt links", () => {
+  it("doesn't let imported rows link to a debt", async () => {
+    const { account, rent } = await setUp();
+    const { body: debt } = await alice.post("/api/debts", {
+      direction: "OWED_BY_ME",
+      name: "Car loan",
+      startAmount: "15000",
+      startDate: "2026-01-15",
+    });
+    const row = {
+      type: "EXPENSE",
+      amount: "310",
+      date: "2026-10-15",
+      accountId: account.id,
+      categoryId: rent,
+      debtId: debt.id,
+    };
+
+    const res = await send("preview", [row]);
+
+    expect(res.body.rows[0].status).toBe("problem");
+  });
+});
+
 describe("invalid requests", () => {
   it.each<[object, string]>([
     [{ mode: "preview", rows: [] }, "no rows"],

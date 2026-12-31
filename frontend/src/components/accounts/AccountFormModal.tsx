@@ -15,6 +15,7 @@ export type AccountValues = {
   type: AccountType
   openingBalance: string
   openingDate: string
+  creditLimit: string | null // credit cards only
 }
 
 type Props = {
@@ -33,6 +34,9 @@ function AccountFormModal({ account, onClose, onSubmit }: Props) {
     account ? toStoredBalance(account.type, account.openingBalance) : '',
   )
   const [openingDate, setOpeningDate] = useState(account?.openingDate ?? today())
+  const [creditLimit, setCreditLimit] = useState(
+    account?.creditLimit ? String(Number(account.creditLimit)) : '',
+  )
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -46,6 +50,7 @@ function AccountFormModal({ account, onClose, onSubmit }: Props) {
       type,
       openingBalance: toStoredBalance(type, amount.trim()),
       openingDate,
+      creditLimit: (isCard && creditLimit.trim()) || null,
     })
     setSaving(false)
     if (problem) setError(problem)
@@ -89,6 +94,18 @@ function AccountFormModal({ account, onClose, onSubmit }: Props) {
             onChange={(e) => setAmount(e.target.value)}
           />
         </Field>
+
+        {isCard && (
+          <Field>
+            <FieldLabel>Credit limit (optional)</FieldLabel>
+            <Input
+              value={creditLimit}
+              inputMode="decimal"
+              placeholder="e.g. 3000"
+              onChange={(e) => setCreditLimit(e.target.value)}
+            />
+          </Field>
+        )}
 
         <Field as="div">
           <FieldLabel>Balance as of</FieldLabel>
