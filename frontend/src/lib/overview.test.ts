@@ -24,6 +24,7 @@ const account = (
   openingBalance: '0.00',
   openingDate: '2026-10-01',
   currentBalance,
+  creditLimit: null,
   archivedAt: archived ? '2026-11-01T00:00:00Z' : null,
   updatedAt: '2026-11-01T00:00:00Z',
 })

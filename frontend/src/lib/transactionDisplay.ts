@@ -17,6 +17,18 @@ export function describeTransaction(t: Transaction) {
     }
   }
 
+  // Lending isn't spending or income, so it gets its own name and pill too
+  if (t.type === 'LEND_OUT' || t.type === 'LEND_BACK') {
+    const back = t.type === 'LEND_BACK'
+    return {
+      emoji: '🤝',
+      name: `${back ? 'Paid back' : 'Lent'}${t.debt ? `: ${t.debt.name}` : ''}`,
+      pill: { label: 'Lending', className: 'lending' },
+      amountText: `${back ? '+' : '−'}${formatMoney(t.amount)}`,
+      isIncome: back, // money coming in shows in green
+    }
+  }
+
   const isIncome = t.type === 'INCOME'
   return {
     emoji: t.category?.emoji ?? '·',

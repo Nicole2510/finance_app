@@ -14,10 +14,14 @@ export type MenuAction = {
 type Props = {
   label: string // what the ⋯ button says to screen readers
   actions: MenuAction[]
+  // Where the list lines up. "left" opens leftwards from the button. "right"
+  // lines up with a popup's right edge, under the ⋯ and ✕ (the button sits
+  // 60px in from that edge, 52px on phones), so it stays clear of the content.
+  opens?: 'left' | 'right'
 }
 
 // A ⋯ button that opens a small list of actions
-function ActionsMenu({ label, actions }: Props) {
+function ActionsMenu({ label, actions, opens = 'left' }: Props) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const close = useCallback(() => setOpen(false), [])
@@ -39,7 +43,11 @@ function ActionsMenu({ label, actions }: Props) {
       {open && (
         <div
           role="menu"
-          className="absolute top-[calc(100%+4px)] right-0 z-5 flex w-max max-w-[min(280px,80vw)] min-w-[150px] flex-col rounded-[14px] border border-border bg-card p-1.5 shadow-xl shadow-primary/10"
+          className={cn(
+            'absolute top-[calc(100%+4px)] z-5 flex',
+            opens === 'left' ? 'right-0' : '-right-13 max-sm:-right-11',
+            'w-max max-w-[min(280px,80vw)] min-w-[150px] flex-col rounded-[14px] border border-border bg-card p-1.5 shadow-xl shadow-primary/10',
+          )}
         >
           {actions.map(({ label, hint, icon: Icon, danger, onSelect }) => (
             <button
